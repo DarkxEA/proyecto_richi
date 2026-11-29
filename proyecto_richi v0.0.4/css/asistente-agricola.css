@@ -1,0 +1,531 @@
+/* =====================================================================
+   HUERTO360 — Sistema de Asistente Agrícola Accesible
+   Diseñado especialmente para personas de 40 a 60 años:
+   - Fondo muy claro y texto oscuro de alto contraste (WCAG AAA)
+   - Letra grande (mínimo 18px en todo el contenido)
+   - Botones e inputs grandes de al menos 56px de alto
+   - Iconos grandes siempre acompañados de texto explicativo
+   - Diseño responsivo y amigable tipo asistente paso a paso
+   ===================================================================== */
+
+:root {
+  --fondo-app: #f8fafc;
+  --fondo-tarjeta: #ffffff;
+  --texto-principal: #0f172a;
+  --texto-secundario: #334155;
+  --borde-suave: #cbd5e1;
+  --borde-fuerte: #94a3b8;
+  
+  --verde-agricola: #15803d;
+  --verde-oscuro: #14532d;
+  --verde-claro: #dcfce7;
+  --verde-texto: #14532d;
+
+  --rojo-alerta: #b91c1c;
+  --rojo-claro: #fee2e2;
+  --rojo-texto: #7f1d1d;
+
+  --ambar-aviso: #b45309;
+  --ambar-claro: #fef3c7;
+  --ambar-texto: #78350f;
+
+  --azul-info: #1d4ed8;
+  --azul-claro: #dbeafe;
+  --azul-texto: #1e3a8a;
+
+  --sombra-tarjeta: 0 4px 16px rgba(15, 23, 42, 0.06);
+  --sombra-boton: 0 4px 10px rgba(21, 128, 61, 0.25);
+  
+  --radio-redondeado: 16px;
+  --altura-minima-tactil: 56px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  min-height: 100vh;
+  background-color: var(--fondo-app);
+  color: var(--texto-principal);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 18px; /* Mínimo 18px para excelente legibilidad */
+  line-height: 1.6;
+}
+
+/* Enlaces y botones interactivos */
+a {
+  color: var(--verde-agricola);
+  text-decoration: underline;
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------------
+   BARRA DE TRAZABILIDAD AGRÍCOLA (Desde la siembra hasta la entrega)
+   --------------------------------------------------------------------- */
+.barra-recorrido-agricola {
+  background: #ffffff;
+  border-bottom: 2px solid var(--borde-suave);
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.trazabilidad-pasos {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--texto-secundario);
+}
+
+.paso-ruta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: #f1f5f9;
+  border-radius: 20px;
+  border: 1px solid #e2e8f0;
+}
+
+.paso-ruta.activo {
+  background: var(--verde-claro);
+  color: var(--verde-texto);
+  border-color: #86efac;
+}
+
+.flecha-ruta {
+  color: #94a3b8;
+  font-weight: bold;
+}
+
+/* ---------------------------------------------------------------------
+   ESTRUCTURA PRINCIPAL Y ASISTENTE
+   --------------------------------------------------------------------- */
+.contenedor-asistente {
+  display: flex;
+  min-height: calc(100vh - 60px);
+}
+
+/* Menú lateral amplio y accesible */
+.menu-lateral-asistente {
+  width: 290px;
+  flex: none;
+  background: #ffffff;
+  border-right: 2px solid var(--borde-suave);
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.marca-asistente {
+  margin-bottom: 20px;
+  padding: 0 10px;
+}
+
+.marca-asistente h2 {
+  font-size: 26px;
+  color: var(--verde-oscuro);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.marca-asistente small {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--texto-secundario);
+  margin-top: 4px;
+}
+
+/* Botones del menú lateral */
+.btn-nav-asistente {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: var(--altura-minima-tactil); /* Mínimo 56px */
+  padding: 12px 18px;
+  background: #ffffff;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--texto-principal);
+  cursor: pointer;
+  text-align: left;
+  transition: all .2s ease;
+}
+
+.btn-nav-asistente:hover {
+  background: #f1f5f9;
+  border-color: var(--borde-suave);
+  transform: translateX(4px);
+}
+
+.btn-nav-asistente.activo {
+  background: var(--verde-claro);
+  color: var(--verde-texto);
+  border-color: #86efac;
+}
+
+.btn-nav-asistente .icono-nav {
+  font-size: 26px;
+  flex: none;
+}
+
+/* Contenido Principal */
+.contenido-principal-asistente {
+  flex: 1;
+  padding: 32px clamp(20px, 4vw, 48px);
+  max-width: 1300px;
+  margin: 0 auto;
+}
+
+/* Encabezados y títulos amigables */
+.encabezado-vista {
+  margin-bottom: 28px;
+}
+
+.encabezado-vista h1 {
+  font-size: 32px;
+  color: var(--texto-principal);
+  letter-spacing: -0.5px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.encabezado-vista p {
+  font-size: 20px;
+  color: var(--texto-secundario);
+}
+
+/* ---------------------------------------------------------------------
+   TARJETAS Y MÓDULOS DE CONTENIDO
+   --------------------------------------------------------------------- */
+.tarjeta-asistente {
+  background: var(--fondo-tarjeta);
+  border: 2px solid var(--borde-suave);
+  border-radius: var(--radio-redondeado);
+  padding: 28px;
+  margin-bottom: 24px;
+  box-shadow: var(--sombra-tarjeta);
+}
+
+.tarjeta-asistente h2,
+.tarjeta-asistente h3 {
+  font-size: 24px;
+  color: var(--texto-principal);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Cuadrículas espaciosas */
+.cuadricula-dos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 24px;
+}
+
+.cuadricula-tres {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 24px;
+}
+
+/* ---------------------------------------------------------------------
+   FORMULARIOS Y CAMPOS TÁCTILES (56PX DE ALTO)
+   --------------------------------------------------------------------- */
+.grupo-campo {
+  margin-bottom: 22px;
+}
+
+.etiqueta-grande {
+  display: block;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--texto-principal);
+  margin-bottom: 10px;
+}
+
+.etiqueta-grande .icono-campo {
+  margin-right: 6px;
+}
+
+.entrada-grande,
+.selector-grande,
+.area-grande {
+  width: 100%;
+  min-height: var(--altura-minima-tactil); /* 56px de alto */
+  padding: 12px 18px;
+  font-size: 19px;
+  font-family: inherit;
+  color: var(--texto-principal);
+  background: #ffffff;
+  border: 2px solid var(--borde-fuerte);
+  border-radius: 12px;
+  outline: none;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.area-grande {
+  min-height: 110px;
+  resize: vertical;
+}
+
+.entrada-grande:focus,
+.selector-grande:focus,
+.area-grande:focus {
+  border-color: var(--verde-agricola);
+  box-shadow: 0 0 0 4px rgba(21, 128, 61, 0.2);
+}
+
+/* Checkboxes y opciones gigantes para adultos mayores */
+.lista-opciones-grandes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+  margin: 12px 0 20px;
+}
+
+.opcion-tactil {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  min-height: var(--altura-minima-tactil);
+  background: #ffffff;
+  border: 2px solid var(--borde-suave);
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 600;
+  user-select: none;
+  transition: all .2s;
+}
+
+.opcion-tactil:hover {
+  background: #f8fafc;
+  border-color: var(--borde-fuerte);
+}
+
+.opcion-tactil input[type="checkbox"],
+.opcion-tactil input[type="radio"] {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  accent-color: var(--verde-agricola);
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------------
+   BOTONES GIGANTES (MÍNIMO 56PX DE ALTO)
+   --------------------------------------------------------------------- */
+.btn-asistente {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: var(--altura-minima-tactil); /* Al menos 56px de alto */
+  padding: 14px 28px;
+  font-size: 19px;
+  font-weight: 700;
+  font-family: inherit;
+  border-radius: 14px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all .2s ease;
+}
+
+.btn-asistente.verde {
+  background: var(--verde-agricola);
+  color: #ffffff;
+  box-shadow: var(--sombra-boton);
+}
+
+.btn-asistente.verde:hover:not(:disabled) {
+  background: var(--verde-oscuro);
+  transform: translateY(-2px);
+}
+
+.btn-asistente.secundario {
+  background: #ffffff;
+  color: var(--texto-principal);
+  border-color: var(--borde-fuerte);
+}
+
+.btn-asistente.secundario:hover:not(:disabled) {
+  background: #f1f5f9;
+  border-color: var(--texto-principal);
+}
+
+.btn-asistente.rojo {
+  background: var(--rojo-alerta);
+  color: #ffffff;
+}
+
+.btn-asistente.rojo:hover:not(:disabled) {
+  background: #991b1b;
+}
+
+.btn-asistente:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.btn-bloque {
+  width: 100%;
+}
+
+/* ---------------------------------------------------------------------
+   ALERTAS Y AVISOS TIPO ASISTENTE
+   --------------------------------------------------------------------- */
+.alerta-asistente {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px 24px;
+  border-radius: 14px;
+  border-width: 2px;
+  border-style: solid;
+  margin-bottom: 22px;
+  font-size: 19px;
+  line-height: 1.5;
+}
+
+.alerta-asistente .icono-alerta {
+  font-size: 32px;
+  flex: none;
+}
+
+.alerta-asistente .titulo-alerta {
+  font-size: 21px;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+
+.alerta-exito {
+  background: var(--verde-claro);
+  border-color: #86efac;
+  color: var(--verde-texto);
+}
+
+.alerta-bloqueo {
+  background: var(--rojo-claro);
+  border-color: #fca5a5;
+  color: var(--rojo-texto);
+}
+
+.alerta-aviso {
+  background: var(--ambar-claro);
+  border-color: #fde68a;
+  color: var(--ambar-texto);
+}
+
+.alerta-info {
+  background: var(--azul-claro);
+  border-color: #bfdbfe;
+  color: var(--azul-texto);
+}
+
+/* ---------------------------------------------------------------------
+   TARJETAS DE PRODUCTOS Y PEDIDOS
+   --------------------------------------------------------------------- */
+.tarjeta-producto-asistente {
+  background: #ffffff;
+  border: 2px solid var(--borde-suave);
+  border-radius: var(--radio-redondeado);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: center;
+  box-shadow: var(--sombra-tarjeta);
+}
+
+.icono-producto-gigante {
+  font-size: 72px;
+  height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f8fafc;
+  border-radius: 14px;
+  margin-bottom: 14px;
+}
+
+.nombre-producto {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--texto-principal);
+  margin-bottom: 6px;
+}
+
+.precio-producto {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--verde-agricola);
+  margin: 10px 0;
+}
+
+.disponibilidad-badge {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 14px;
+  background: #f1f5f9;
+  color: var(--texto-secundario);
+}
+
+.disponibilidad-badge.agotado {
+  background: var(--rojo-claro);
+  color: var(--rojo-texto);
+}
+
+/* ---------------------------------------------------------------------
+   RESPONSIVIDAD
+   --------------------------------------------------------------------- */
+@media (max-width: 860px) {
+  .contenedor-asistente {
+    flex-direction: column;
+  }
+
+  .menu-lateral-asistente {
+    width: 100%;
+    border-right: none;
+    border-bottom: 2px solid var(--borde-suave);
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 12px;
+  }
+
+  .btn-nav-asistente {
+    min-width: 180px;
+    font-size: 17px;
+  }
+
+  .barra-recorrido-agricola {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

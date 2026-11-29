@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HUERTO360 | Asistente de Campo para Jornaleros</title>
+  <link rel="stylesheet" href="css/asistente-agricola.css">
+</head>
+<body>
+
+  <!-- BARRA SUPERIOR DE TRAZABILIDAD AGRÍCOLA -->
+  <header class="barra-recorrido-agricola">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span style="font-size:32px;">🌻</span>
+      <div>
+        <strong style="font-size:22px; color:var(--verde-oscuro);">HUERTO360</strong>
+        <span style="display:block; font-size:16px; color:var(--texto-secundario);">Asistente de Trabajo en Campo y Cosecha</span>
+      </div>
+    </div>
+
+    <!-- Indicador de la etapa de campo -->
+    <div class="trazabilidad-pasos">
+      <span class="paso-ruta" title="Siembra en parcelas">
+        <span>🌱</span> <span>1. Siembra</span>
+      </span>
+      <span class="flecha-ruta">➔</span>
+      <span class="paso-ruta activo" title="Labores diarias en el campo">
+        <span>🌿</span> <span>2. Labores (Tu trabajo)</span>
+      </span>
+      <span class="flecha-ruta">➔</span>
+      <span class="paso-ruta activo" title="Recolección de la cosecha">
+        <span>🌽</span> <span>3. Cosecha (Tu trabajo)</span>
+      </span>
+      <span class="flecha-ruta">➔</span>
+      <span class="paso-ruta" title="Disponible en tienda">
+        <span>🛍️</span> <span>4. Tienda</span>
+      </span>
+      <span class="flecha-ruta">➔</span>
+      <span class="paso-ruta" title="En camino con transportista">
+        <span>🚚</span> <span>5. Transporte</span>
+      </span>
+      <span class="flecha-ruta">➔</span>
+      <span class="paso-ruta" title="Entrega al cliente">
+        <span>🏡</span> <span>6. Entrega</span>
+      </span>
+    </div>
+  </header>
+
+  <!-- CONTENEDOR TIPO ASISTENTE AGRÍCOLA -->
+  <div class="contenedor-asistente">
+
+    <!-- MENÚ LATERAL ACCESIBLE (BOTONES GRANDES DE AL MENOS 56PX) -->
+    <aside class="menu-lateral-asistente">
+      <div class="marca-asistente">
+        <h2><span>👨🏽‍🌾</span> <span>Mi Día de Campo</span></h2>
+        <small id="user">Trabajador agrícola</small>
+      </div>
+
+      <nav id="menu" style="display:flex; flex-direction:column; gap:10px;">
+        <!-- Botones generados dinámicamente -->
+      </nav>
+
+      <div style="margin-top:20px; padding:16px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:12px; font-size:15px; color:#166534;">
+        <strong style="display:block; margin-bottom:4px; font-size:16px;">🌾 Consejo de campo:</strong>
+        Recuerda marcar tu entrada antes de comenzar tus labores para que se registren tus actividades del día.
+      </div>
+    </aside>
+
+    <!-- ÁREA PRINCIPAL -->
+    <main class="contenido-principal-asistente">
+      <div id="message" role="status" aria-live="polite"></div>
+      <div id="content"></div>
+    </main>
+
+  </div>
+
+  <script src="js/huerto360-api.js"></script>
+  <script>
+    const api = (accion, datos) => apiLlamar("api/jornalero.php", accion, datos);
+
+    const localDate = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+
+    let data = { shift: null, tasks: [], harvests: [], reports: [] };
+    let section = "Mi jornada";
+
+    const $ = id => document.getElementById(id);
+
+    const escapeHTML = value =>
+      String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[char]);
+
+    const dateText = value => {
+      if (!value) return "—";
+      return new Date(value + "T12:00:00").toLocaleDateString("es-MX", {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+      });
+    };
+
+    const timeText = value =>
+      value
+        ? new Date(value).toLocaleTimeString("es-MX", {
+            hour: "2-digit",
+            minute: "2-digit"
+          })
+        : "— Sin registrar —";
+
+    const count = status =>
+      data.tasks.filter(task => task.status === status).length;
+
+    const isShiftActive = () =>
+      Boolean(data.shift && data.shift.date === localDate() && !data.shift.end);
+
+    const notify = (text, tipo = "info") => {
+      const msgBox = $("message");
+      if (!text) {
+        msgBox.innerHTML = "";
+        return;
+      }
+      const clases = {
+        exito: "alerta-exito",
+        error: "alerta-error",
+        info: "aviso-asistente"
+      };
+      const clase = clases[tipo] || "aviso-asistente";
+      const icono = tipo === "exito" ? "✅" : (tipo === "error" ? "❌" : "ℹ️");
+      msgBox.innerHTML = `
+        <div class="${clase}" style="margin-bottom:20px; font-size:18px;">
+          <span style="font-size:26px;">${icono}</span>
+          <div>${text}</div>
+        </div>
+      `;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    async function guardar(accion, datos, mensaje = "", tipo = "exito") {
+      try {
+        data = (await api(accion, datos)).datos;
+        render();
+        if (mensaje) notify(mensaje, tipo);
+        return true;
+      } catch (error) {
+        notify(error.message, "error");
+        return false;
+      }
+    }
+
+    const lockNotice = () => {
+      if (isShiftActive()) return "";
+      const msg = data.shift?.date === localDate() && data.shift?.end
+        ? "🔒 Tu jornada de hoy ya finalizó. La pantalla está en modo consulta."
+        : "🔒 Aún no has registrado tu entrada. Inicia tu turno para realizar tareas o guardar cosechas.";
+      const botonEntrada = (!data.shift || data.shift.date !== localDate())
+        ? `<button class="btn btn-principal" data-page="Mi jornada" style="margin-top:10px; min-height:56px; font-size:18px; font-weight:bold;"><span>👉</span> <span>Ir a registrar mi entrada</span></button>`
+        : "";
+      return `
+        <div class="aviso-asistente" style="margin-bottom:20px; font-size:18px; border-left:6px solid #eab308; background:#fefce8; color:#713f12;">
+          <span style="font-size:28px;">⚠️</span>
+          <div style="flex:1;">
+            <strong>${msg}</strong>
+            ${botonEntrada}
+          </div>
+        </div>
+      `;
+    };
+
+    function taskCard(task) {
+      const isDone = task.status === "Completada";
+      const isProgress = task.status === "En proceso";
+      const dis = isShiftActive() ? "" : "disabled";
+
+      const estadoClase = isDone
+        ? "background:#dcfce7; color:#166534; border:1px solid #86efac;"
+        : (isProgress
+          ? "background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc;"
+          : "background:#fef3c7; color:#92400e; border:1px solid #fcd34d;");
+
+      return `
+        <article style="padding:18px; border:2px solid #e2e8f0; border-radius:12px; margin-bottom:14px; background:white;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+            <strong style="font-size:22px; color:var(--texto-principal);">
+              ${escapeHTML(task.name)}
+            </strong>
+            <span style="padding:6px 14px; border-radius:20px; font-size:16px; font-weight:bold; ${estadoClase}">
+              ${task.status}
+            </span>
+          </div>
+
+          <p style="font-size:18px; color:var(--texto-secundario); margin:0 0 14px 0;">
+            📍 Parcela o Zona: <strong>${escapeHTML(task.zone)}</strong> · 📅 Fecha: <strong>${dateText(task.date)}</strong>
+          </p>
+
+          <div style="display:flex; gap:12px; flex-wrap:wrap;">
+            ${task.status === "Pendiente" ? `
+              <button
+                class="btn btn-secundario"
+                data-action="startTask"
+                data-id="${task.id}"
+                ${dis}
+                style="min-height:56px; font-size:18px; font-weight:bold; padding:0 20px;"
+              >
+                <span>▶️</span> <span>Empezar esta labor</span>
+              </button>
+            ` : ""}
+
+            ${task.status !== "Completada" ? `
+              <button
+                class="btn btn-principal"
+                data-action="finishTask"
+                data-id="${task.id}"
+                ${dis}
+                style="min-height:56px; font-size:18px; font-weight:bold; padding:0 20px;"
+              >
+                <span>✅</span> <span>Marcar labor como terminada</span>
+              </button>
+            ` : `
+              <span style="display:inline-flex; align-items:center; gap:8px; color:#166534; font-size:18px; font-weight:bold;">
+                <span>🎉</span> <span>Labor terminada correctamente</span>
+              </span>
+            `}
+          </div>
+        </article>
+      `;
+    }
+
+    function render() {
+      const pages = [
+        { id: "Mi jornada", label: "Mi jornada de hoy", icono: "⏰" },
+        { id: "Mis tareas", label: "Labores y tareas", icono: "📋" },
+        { id: "Registrar cosecha", label: "Registrar cosecha", icono: "🌽" },
+        { id: "Reportar incidencia", label: "Reportar problema", icono: "⚠️" },
+        { id: "Historial", label: "Mi historial", icono: "📖" }
+      ];
+
+      $("menu").innerHTML = pages.map(p => `
+        <button
+          class="boton-menu-asistente ${p.id === section ? "activo" : ""}"
+          data-page="${p.id}"
+          style="min-height:56px; font-size:18px;"
+        >
+          <span style="font-size:24px;">${p.icono}</span>
+          <span style="flex:1;">${p.label}</span>
+        </button>
+      `).join("");
+
+      const todayTasks = data.tasks.filter(task => task.date === localDate());
+      const shift = data.shift;
+      const dis = isShiftActive() ? "" : "disabled";
+      let html = "";
+
+      if (section === "Mi jornada") {
+        html = `
+          <div class="tarjeta-asistente" style="margin-bottom:20px;">
+            <h1 style="font-size:28px; margin:0 0 8px 0; color:var(--texto-principal);">
+              ☀️ Jornada de trabajo del ${dateText(localDate())}
+            </h1>
+            <p style="font-size:18px; color:var(--texto-secundario); margin:0;">
+              Lleva el registro de tu horario de entrada, salida y el avance de tus actividades en la huerta.
+            </p>
+          </div>
+
+          ${lockNotice()}
+
+          <!-- TARJETA PRINCIPAL DE RELOJ CHECADOR -->
+          <div class="tarjeta-asistente" style="margin-bottom:24px; border:2px solid var(--verde-primario);">
+            <h2 style="font-size:24px; margin:0 0 16px 0; display:flex; align-items:center; gap:10px;">
+              <span>⏰</span> <span>Control de horario de trabajo</span>
+            </h2>
+
+            <div style="display:flex; justify-content:space-around; align-items:center; flex-wrap:wrap; gap:16px; background:#f8fafc; padding:20px; border-radius:12px; margin-bottom:20px;">
+              <div style="text-align:center;">
+                <span style="display:block; font-size:16px; color:var(--texto-secundario); margin-bottom:4px;">Hora de Entrada:</span>
+                <strong style="font-size:26px; color:var(--verde-oscuro);">${timeText(shift?.start)}</strong>
+              </div>
+
+              <div style="height:50px; width:2px; background:#cbd5e1;"></div>
+
+              <div style="text-align:center;">
+                <span style="display:block; font-size:16px; color:var(--texto-secundario); margin-bottom:4px;">Hora de Salida:</span>
+                <strong style="font-size:26px; color:${shift?.end ? '#991b1b' : 'var(--texto-secundario)'};">${timeText(shift?.end)}</strong>
+              </div>
+            </div>
+
+            <div>
+              ${
+                !shift || shift.date !== localDate()
+                  ? `
+                    <button
+                      class="btn btn-principal"
+                      data-action="checkIn"
+                      style="width:100%; min-height:64px; font-size:22px; font-weight:800;"
+                    >
+                      <span>🟢</span> <span>Registrar mi entrada ahora</span>
+                    </button>
+                  `
+                  : !shift.end
+                    ? `
+                      <button
+                        class="btn btn-peligro"
+                        data-action="checkOut"
+                        style="width:100%; min-height:64px; font-size:22px; font-weight:800;"
+                      >
+                        <span>🔴</span> <span>Registrar mi salida y terminar turno</span>
+                      </button>
+                    `
+                    : `
+                      <div class="alerta-exito" style="font-size:20px; text-align:center; justify-content:center;">
+                        <span>✅</span> <span>Jornada finalizada por el día de hoy. ¡Buen descanso!</span>
+                      </div>
+                    `
+              }
+            </div>
+          </div>
+
+          <!-- RESUMEN DE NÚMEROS DE HOY -->
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:18px; margin-bottom:24px;">
+            <div class="tarjeta-asistente" style="text-align:center; padding:20px;">
+              <span style="font-size:16px; color:var(--texto-secundario); display:block;">Labores para hoy</span>
+              <strong style="font-size:36px; color:var(--texto-principal);">${todayTasks.length}</strong>
+            </div>
+
+            <div class="tarjeta-asistente" style="text-align:center; padding:20px;">
+              <span style="font-size:16px; color:var(--texto-secundario); display:block;">Labores pendientes</span>
+              <strong style="font-size:36px; color:#d97706;">${count("Pendiente")}</strong>
+            </div>
+
+            <div class="tarjeta-asistente" style="text-align:center; padding:20px;">
+              <span style="font-size:16px; color:var(--texto-secundario); display:block;">Labores terminadas</span>
+              <strong style="font-size:36px; color:#15803d;">${count("Completada")}</strong>
+            </div>
+
+            <div class="tarjeta-asistente" style="text-align:center; padding:20px;">
+              <span style="font-size:16px; color:var(--texto-secundario); display:block;">Cosechas recolectadas</span>
+              <strong style="font-size:36px; color:var(--verde-oscuro);">${data.harvests.length}</strong>
+            </div>
+          </div>
+
+          <!-- TAREAS ASIGNADAS PARA HOY -->
+          <div class="tarjeta-asistente">
+            <h2 style="font-size:24px; margin:0 0 16px 0; display:flex; align-items:center; gap:10px;">
+              <span>📋</span> <span>Labores asignadas para el día de hoy</span>
+            </h2>
+
+            ${
+              todayTasks.length
+                ? todayTasks.map(taskCard).join("")
+                : `
+                  <div style="text-align:center; padding:30px; background:#f8fafc; border-radius:12px;">
+                    <span style="font-size:48px;">🌿</span>
+                    <h3 style="font-size:20px; margin:10px 0 4px 0;">No tienes labores programadas para hoy</h3>
+                    <p style="font-size:17px; color:var(--texto-secundario); margin:0;">
+                      Consulta con tu encargado o revisa la pestaña de tareas pendientes.
+                    </p>
+                  </div>
+                `
+            }
+          </div>
+        `;
+      }
+
+      if (section === "Mis tareas") {
+        html = `
+          <div class="tarjeta-asistente" style="margin-bottom:20px;">
+            <h1 style="font-size:28px; margin:0 0 8px 0; color:var(--texto-principal);">
+              📋 Todas mis labores asignadas
+            </h1>
+            <p style="font-size:18px; color:var(--texto-secundario); margin:0;">
+              Aquí puedes ver todo el trabajo que se te ha encargado realizar en las parcelas.
+            </p>
+          </div>
+
+          ${lockNotice()}
+
+          <div class="tarjeta-asistente">
+            ${
+              data.tasks.length
+                ? [...data.tasks]
+                    .sort((a, b) => a.date.localeCompare(b.date))
+                    .map(taskCard)
+                    .join("")
+                : `
+                  <div style="text-align:center; padding:40px; background:#f8fafc; border-radius:12px;">
+                    <span style="font-size:48px;">🌿</span>
+                    <h3 style="font-size:20px; margin:10px 0 4px 0;">No tienes tareas pendientes</h3>
+                    <p style="font-size:18px; color:var(--texto-secundario); margin:0;">
+                      ¡Buen trabajo! Has terminado con tus labores registradas.
+                    </p>
+                  </div>
+                `
+            }
+          </div>
+        `;
+      }
+
+      if (section === "Registrar cosecha") {
+        html = `
+          <div class="tarjeta-asistente" style="margin-bottom:20px;">
+            <h1 style="font-size:28px; margin:0 0 8px 0; color:var(--texto-principal);">
+              🌽 Registrar cosecha levantada en campo
+            </h1>
+            <p style="font-size:18px; color:var(--texto-secundario); margin:0;">
+              Anota la cantidad de producto que recogiste para que pase a la tienda y almacén.
+            </p>
+          </div>
+
+          ${lockNotice()}
+
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap:24px;">
+
+            <!-- FORMULARIO DE REGISTRO DE COSECHA -->
+            <section class="tarjeta-asistente">
+              <h2 style="font-size:24px; margin:0 0 16px 0; display:flex; align-items:center; gap:8px;">
+                <span>🧺</span> <span>Datos de la cosecha levantada</span>
+              </h2>
+
+              <form id="harvestForm" style="display:flex; flex-direction:column; gap:16px;">
+                <div>
+                  <label class="etiqueta-campo">1. Toca el cultivo que cosechaste:</label>
+                  <div class="cuadricula-opciones-tactil" style="margin-top:8px;">
+                    ${[
+                      { id: "Tomate", label: "🍅 Tomate" },
+                      { id: "Lechuga", label: "🥬 Lechuga" },
+                      { id: "Zanahoria", label: "🥕 Zanahoria" },
+                      { id: "Maíz", label: "🌽 Maíz" }
+                    ].map(c => `
+                      <label class="opcion-tactil">
+                        <input type="radio" name="crop" value="${c.id}" required ${dis}>
+                        <span style="font-size:20px;">${c.label}</span>
+                      </label>
+                    `).join("")}
+                  </div>
+                </div>
+
+                <div>
+                  <label for="zone" class="etiqueta-campo">2. Zona o lugar donde cosechaste:</label>
+                  <select id="zone" name="zone" class="entrada-campo" required ${dis} style="min-height:56px; font-size:18px;">
+                    <option value="Invernadero">🏡 Invernadero</option>
+                    <option value="Exterior">🌿 Exterior / Cielo abierto</option>
+                    <option value="Huerto norte">🚜 Huerto norte</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="amount" class="etiqueta-campo">3. Kilos cosechados (kg):</label>
+                  <input
+                    id="amount"
+                    name="amount"
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    class="entrada-campo"
+                    placeholder="Ejemplo: 45.5"
+                    required
+                    ${dis}
+                    style="min-height:56px; font-size:22px; font-weight:bold;"
+                  >
+                </div>
+
+                <div>
+                  <label for="harvestDate" class="etiqueta-campo">4. Fecha de recolección:</label>
+                  <input
+                    id="harvestDate"
+                    name="date"
+                    type="date"
+                    value="${localDate()}"
+                    class="entrada-campo"
+                    required
+                    ${dis}
+                    style="min-height:56px; font-size:18px;"
+                  >
+                </div>
+
+                <button
+                  type="submit"
+                  class="btn btn-principal"
+                  ${dis}
+                  style="min-height:64px; font-size:22px; font-weight:800; margin-top:10px;"
+                >
+                  <span>💾</span> <span>Guardar cosecha levantada</span>
+                </button>
+              </form>
+            </section>
+
+            <!-- HISTORIAL DE COSECHAS RECIENTES -->
+            <section class="tarjeta-asistente">
+              <h2 style="font-size:24px; margin:0 0 16px 0; display:flex; align-items:center; gap:8px;">
+                <span>📖</span> <span>Cosechas que has registrado</span>
+              </h2>
+
+              ${
+                data.harvests.length
+                  ? [...data.harvests].reverse().map(item => `
+                      <div style="padding:16px; border:2px solid #e2e8f0; border-radius:12px; margin-bottom:12px; background:#f8fafc;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                          <strong style="font-size:22px; color:var(--texto-principal);">
+                            🌱 ${escapeHTML(item.crop)}
+                          </strong>
+                          <span style="background:#dcfce7; color:#166534; font-size:18px; font-weight:800; padding:6px 14px; border-radius:20px; border:1px solid #86efac;">
+                            ${item.amount} kg
+                          </span>
+                        </div>
+                        <p style="font-size:16px; color:var(--texto-secundario); margin:0;">
+                          📍 Zona: <strong>${escapeHTML(item.zone)}</strong> · 📅 Fecha: <strong>${dateText(item.date)}</strong>
+                        </p>
+                      </div>
+                    `).join("")
+                  : `
+                    <div style="text-align:center; padding:30px; background:#f8fafc; border-radius:12px;">
+                      <span style="font-size:48px;">🌽</span>
+                      <h3 style="font-size:20px; margin:10px 0 4px 0;">Aún no hay cosechas guardadas</h3>
+                      <p style="font-size:16px; color:var(--texto-secundario); margin:0;">
+                        Llena el formulario a la izquierda para guardar lo que cosechaste hoy.
+                      </p>
+                    </div>
+                  `
+              }
+            </section>
+
+          </div>
+        `;
+      }
+
+      if (section === "Reportar incidencia") {
+        html = `
+          <div class="tarjeta-asistente" style="margin-bottom:20px;">
+            <h1 style="font-size:28px; margin:0 0 8px 0; color:var(--texto-principal);">
+              ⚠️ Avisar de un problema o incidencia
+            </h1>
+            <p style="font-size:18px; color:var(--texto-secundario); margin:0;">
+              Si ves plagas, falta de agua o herramienta rota, repórtalo aquí para que se atienda de inmediato.
+            </p>
+          </div>
+
+          ${lockNotice()}
+
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap:24px;">
+
+            <!-- FORMULARIO DE REPORTE -->
+            <section class="tarjeta-asistente">
+              <h2 style="font-size:24px; margin:0 0 16px 0; display:flex; align-items:center; gap:8px;">
+                <span>📢</span> <span>Nuevo reporte para el encargado</span>
+              </h2>
+
+              <form id="reportForm" style="display:flex; flex-direction:column; gap:16px;">
+                <div>
+                  <label for="reportType" class="etiqueta-campo">1. Tipo de problema principal:</label>
+                  <select id="reportType" name="type" class="entrada-campo" required ${dis} style="min-height:56px; font-size:18px;">
+                    <option value="Plaga">🐛 Plaga o insectos dañinos</option>
+                    <option value="Falta de agua">💧 Falta de agua o tubería rota</option>
+                    <option value="Herramienta dañada">🛠️ Herramienta o equipo descompuesto</option>
+                    <option value="Otro">⚠️ Otro asunto importante</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="reportZone" class="etiqueta-campo">2. ¿En qué lugar o parcela está el problema?:</label>
+                  <select id="reportZone" name="zone" class="entrada-campo" required ${dis} style="min-height:56px; font-size:18px;">
+                    <option value="Invernadero">🏡 Invernadero</option>
+                    <option value="Exterior">🌿 Exterior / Cielo abierto</option>
+                    <option value="Huerto norte">🚜 Huerto norte</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="etiqueta-campo">3. Toca las casillas que coincidan con lo que viste:</label>
+                  <div class="cuadricula-opciones-tactil" style="margin-top:8px;">
+                    ${[
+                      "🐛 Insectos o plaga en las hojas",
+                      "🥀 Hojas amarillas, marchitas o secas",
+                      "🚱 Falta de agua o goteros tapados",
+                      "🛠️ Herramienta rota o sin filo",
+                      "🚧 Cerco roto o malla sombra caída"
+                    ].map(inc => `
+                      <label class="opcion-tactil">
+                        <input type="checkbox" name="incCheck" value="${inc}" ${dis}>
+                        <span style="font-size:18px;">${inc}</span>
+                      </label>
+                    `).join("")}
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  class="btn btn-peligro"
+                  ${dis}
+                  style="min-height:64px; font-size:22px; font-weight:800; margin-top:8px;"
+                >
+                  <span>📢</span> <span>Enviar reporte de inmediato</span>
+                </button>
+              </form>
+            </section>
+
+            <!-- LISTA DE REPORTES PREVIOS -->
+            <section class="tarjeta-asistente">
+              <h2 style="font-size:24px; margin:0 0 16px 0; display:flex; align-items:center; gap:8px;">
+                <span>📋</span> <span>Problemas reportados</span>
+              </h2>
+
+              ${
+                data.reports.length
+                  ? [...data.reports].reverse().map(item => `
+                      <div style="padding:16px; border:2px solid #e2e8f0; border-radius:12px; margin-bottom:12px; background:#fff;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                          <strong style="font-size:20px; color:#991b1b;">
+                            ⚠️ ${escapeHTML(item.type)}
+                          </strong>
+                          <span style="background:#fee2e2; color:#991b1b; font-size:15px; font-weight:bold; padding:4px 12px; border-radius:20px;">
+                            Registrado
+                          </span>
+                        </div>
+                        <p style="font-size:18px; margin:6px 0; color:var(--texto-principal);">
+                          ${escapeHTML(item.description)}
+                        </p>
+                        <p style="font-size:16px; color:var(--texto-secundario); margin:0;">
+                          📍 Lugar: <strong>${escapeHTML(item.zone)}</strong> · 📅 Fecha: <strong>${dateText(item.date)}</strong>
+                        </p>
+                      </div>
+                    `).join("")
+                  : `
+                    <div style="text-align:center; padding:30px; background:#f8fafc; border-radius:12px;">
+                      <span style="font-size:48px;">✅</span>
+                      <h3 style="font-size:20px; margin:10px 0 4px 0;">No hay incidencias reportadas</h3>
+                      <p style="font-size:16px; color:var(--texto-secundario); margin:0;">
+                        Todo marcha en orden en tus parcelas.
+                      </p>
+                    </div>
+                  `
+              }
+            </section>
+
+          </div>
+        `;
+      }
+
+      if (section === "Historial") {
+        const totalCosechado = data.harvests.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+        html = `
+          <div class="tarjeta-asistente" style="margin-bottom:20px;">
+            <h1 style="font-size:28px; margin:0 0 8px 0; color:var(--texto-principal);">
+              📖 Mi historial de trabajo acumulado
+            </h1>
+            <p style="font-size:18px; color:var(--texto-secundario); margin:0;">
+              Resumen de todas las tareas, cosechas y reportes que has realizado.
+            </p>
+          </div>
+
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:18px; margin-bottom:24px;">
+            <div class="tarjeta-asistente" style="text-align:center; padding:20px;">
+              <span style="font-size:16px; color:var(--texto-secundario); display:block;">Labores terminadas</span>
+              <strong style="font-size:36px; color:#15803d;">${count("Completada")}</strong>
+            </div>
+
+            <div class="tarjeta-asistente" style="text-align:center; padding:20px;">
+              <span style="font-size:16px; color:var(--texto-secundario); display:block;">Cosecha total recolectada</span>
+              <strong style="font-size:36px; color:var(--verde-oscuro);">${totalCosechado.toFixed(1)} kg</strong>
+            </div>
+
+            <div class="tarjeta-asistente" style="text-align:center; padding:20px;">
+              <span style="font-size:16px; color:var(--texto-secundario); display:block;">Problemas reportados</span>
+              <strong style="font-size:36px; color:#dc2626;">${data.reports.length}</strong>
+            </div>
+
+            <div class="tarjeta-asistente" style="text-align:center; padding:20px;">
+              <span style="font-size:16px; color:var(--texto-secundario); display:block;">Estado del turno de hoy</span>
+              <strong style="font-size:24px; color:${shift?.end ? '#15803d' : (shift?.date === localDate() ? '#0284c7' : '#64748b')};">
+                ${shift?.end ? "Turno terminado" : (shift?.date === localDate() ? "Turno activo" : "Sin iniciar")}
+              </strong>
+            </div>
+          </div>
+
+          <div class="tarjeta-asistente">
+            <h2 style="font-size:24px; margin:0 0 16px 0; display:flex; align-items:center; gap:8px;">
+              <span>✅</span> <span>Labores que has completado con éxito</span>
+            </h2>
+
+            ${
+              data.tasks.filter(task => task.status === "Completada").map(taskCard).join("") ||
+              `
+                <div style="text-align:center; padding:30px; background:#f8fafc; border-radius:12px;">
+                  <span style="font-size:48px;">🌱</span>
+                  <h3 style="font-size:20px; margin:10px 0 4px 0;">Aún no tienes labores marcadas como completadas</h3>
+                </div>
+              `
+            }
+          </div>
+        `;
+      }
+
+      $("content").innerHTML = html;
+    }
+
+    document.addEventListener("click", event => {
+      const button = event.target.closest("[data-page], [data-action]");
+      if (!button) return;
+
+      if (button.dataset.page) {
+        section = button.dataset.page;
+        notify("");
+        render();
+        return;
+      }
+
+      const action = button.dataset.action;
+
+      if (action === "checkIn") {
+        guardar("entrada", null, "⏰ ¡Entrada registrada con éxito! Tu jornada laboral de hoy está activa.", "exito");
+        return;
+      }
+
+      if (action === "checkOut") {
+        if (!confirm("¿Seguro que deseas registrar tu salida y finalizar el turno de hoy?")) return;
+        guardar("salida", null, "🛑 ¡Salida registrada con éxito! Tu jornada ha concluido.", "info");
+        return;
+      }
+
+      if ((action === "startTask" || action === "finishTask") && !isShiftActive()) {
+        notify("Debes registrar tu entrada antes de comenzar o completar labores en campo.", "error");
+        return;
+      }
+
+      const task = data.tasks.find(item => item.id === Number(button.dataset.id));
+
+      if (action === "startTask" && task) {
+        guardar("iniciar_tarea", { id: task.id }, `Labor "${task.name}" iniciada. ¡Mucho éxito en el campo!`, "info");
+      }
+
+      if (action === "finishTask" && task) {
+        guardar("completar_tarea", { id: task.id }, `¡Excelente! Labor "${task.name}" marcada como completada.`, "exito");
+      }
+    });
+
+    document.addEventListener("submit", event => {
+      if (!["harvestForm", "reportForm"].includes(event.target.id)) return;
+      event.preventDefault();
+
+      if (!isShiftActive()) {
+        notify("Estás en modo solo consulta. Registra tu entrada para poder guardar cosechas o reportes.", "error");
+        return;
+      }
+
+      const values = Object.fromEntries(new FormData(event.target));
+
+      if (event.target.id === "harvestForm") {
+        const amount = Number(values.amount);
+        if (!values.crop || !Number.isFinite(amount) || amount <= 0) {
+          notify("Por favor toca un cultivo e ingresa los kilos cosechados válidos.", "error");
+          return;
+        }
+
+        guardar("guardar_cosecha", {
+          crop: values.crop.trim(),
+          zone: values.zone,
+          amount: amount,
+          date: values.date
+        }, `🎉 Cosecha de ${amount} kg de ${values.crop} registrada y enviada a almacén.`, "exito");
+      } else {
+        const hallazgos = new FormData(event.target).getAll("incCheck").join(", ");
+        if (!hallazgos) {
+          notify("Por favor marca al menos una casilla de lo que viste en la parcela.", "error");
+          return;
+        }
+
+        guardar("reportar", {
+          type: values.type,
+          zone: values.zone,
+          description: hallazgos
+        }, `📢 Reporte de "${values.type}" enviado al encargado para su pronta atención.`, "exito");
+      }
+    });
+
+    agregarBotonSalir();
+
+    (async () => {
+      try {
+        data = (await api("cargar")).datos;
+      } catch (error) {
+        notify(error.message, "error");
+      }
+
+      render();
+
+      iniciarSincronizacion(async () => {
+        try {
+          data = (await api("cargar")).datos;
+          render();
+        } catch (_) {}
+      }, 25000);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HUERTO360 | Asistente de Compras del Cliente</title>
+  <link rel="stylesheet" href="css/asistente-agricola.css">
+</head>
+<body>
+
+  <!-- BARRA SUPERIOR DE TRAZABILIDAD AGRÍCOLA (Desde la huerta hasta tu mesa) -->
+  <header class="barra-recorrido-agricola">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span style="font-size:32px;">🌻</span>
+      <div>
+        <strong style="font-size:22px; color:var(--verde-oscuro);">HUERTO360</strong>
+        <span style="display:block; font-size:16px; color:var(--texto-secundario);">Productos frescos directamente del campo</span>
+      </div>
+    </div>
+
+    <!-- Indicador del camino del producto con la etapa actual destacada -->
+    <div class="trazabilidad-pasos">
+      <span class="paso-ruta" title="El productor siembra la semilla">
+        <span>🌱</span> <span>1. Siembra</span>
+      </span>
+      <span class="flecha-ruta">➔</span>
+      <span class="paso-ruta" title="Cuidado de la planta en huerta">
+        <span>🌿</span> <span>2. Labores</span>
+      </span>
+      <span class="flecha-ruta">➔</span>
+      <span class="paso-ruta" title="Cosecha en su punto exacto">
+        <span>🌽</span> <span>3. Cosecha</span>
+      </span>
+      <span class="flecha-ruta">➔</span>
+      <span class="paso-ruta activo" title="Productos listos para que los elijas">
+        <span>🛍️</span> <span>4. Tienda (Aquí estás)</span>
+      </span>
+      <span class="flecha-ruta">➔</span>
+      <span class="paso-ruta" title="En camino con el transporte">
+        <span>🚚</span> <span>5. En camino</span>
+      </span>
+      <span class="flecha-ruta">➔</span>
+      <span class="paso-ruta" title="Entrega en tu casa">
+        <span>🏡</span> <span>6. En tu hogar</span>
+      </span>
+    </div>
+  </header>
+
+  <!-- CONTENEDOR TIPO ASISTENTE -->
+  <div class="contenedor-asistente">
+
+    <!-- MENÚ LATERAL ACCESIBLE (BOTONES GRANDES DE AL MENOS 56PX) -->
+    <aside class="menu-lateral-asistente">
+      <div class="marca-asistente">
+        <h2><span>🧺</span> <span>Mis Compras</span></h2>
+        <small id="user">Hola: Cliente</small>
+      </div>
+
+      <nav id="menu" style="display:flex; flex-direction:column; gap:10px;">
+        <!-- Se llena dinámicamente con botones grandes de 56px con icono y texto -->
+      </nav>
+
+      <div style="margin-top:20px; padding:16px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:12px; font-size:15px; color:#166534;">
+        <strong style="display:block; margin-bottom:4px; font-size:16px;">💡 Compra directa:</strong>
+        Cada kilo que compras apoya directamente a los productores locales y se descuenta al instante de la cosecha disponible.
+      </div>
+    </aside>
+
+    <!-- ÁREA PRINCIPAL DE CONTENIDO -->
+    <main class="contenido-principal-asistente">
+      <div id="message" role="status" aria-live="polite"></div>
+      <div id="content"></div>
+    </main>
+
+  </div>
+
+  <script src="js/huerto360-api.js"></script>
+  <script>
+    const api = (accion, datos) => apiLlamar("api/cliente.php", accion, datos);
+
+    let db = {
+      profile: { name: "", phone: "", address: "" },
+      products: [],
+      cart: [],
+      orders: []
+    };
+
+    let page = "Catálogo";
+
+    const $ = id => document.getElementById(id);
+
+    const esc = value =>
+      String(value ?? "").replace(/[&<>"']/g, ch => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[ch]);
+
+    // Los precios en centavos (ej: 2800 -> $28.00)
+    const money = cents =>
+      (cents / 100).toLocaleString("es-MX", {
+        style: "currency",
+        currency: "MXN"
+      });
+
+    const dateText = date =>
+      new Date(date).toLocaleString("es-MX", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+
+    const product = id => db.products.find(item => item.id === id);
+
+    const total = () =>
+      db.cart.reduce(
+        (sum, item) => sum + (product(item.id)?.price || 0) * item.quantity,
+        0
+      );
+
+    const notify = (text, tipo = "info") => {
+      const msgBox = $("message");
+      if (!text) {
+        msgBox.innerHTML = "";
+        return;
+      }
+      const clases = {
+        exito: "alerta-exito",
+        error: "alerta-error",
+        info: "aviso-asistente"
+      };
+      const clase = clases[tipo] || "aviso-asistente";
+      const icono = tipo === "exito" ? "✅" : (tipo === "error" ? "❌" : "ℹ️");
+      msgBox.innerHTML = `
+        <div class="${clase}" style="margin-bottom:20px; font-size:18px;">
+          <span style="font-size:26px;">${icono}</span>
+          <div>${text}</div>
+        </div>
+      `;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    async function guardar(accion, datos, message, antes, tipoMsg = "exito") {
+      try {
+        db = (await api(accion, datos)).datos;
+        if (antes) antes();
+        render();
+        if (message) notify(message, tipoMsg);
+        return true;
+      } catch (error) {
+        notify(error.message, "error");
+        return false;
+      }
+    }
+
+    function catalog(query = "") {
+      const items = db.products.filter(item =>
+        item.name.toLocaleLowerCase().includes(query.toLocaleLowerCase())
+      );
+
+      if (!items.length) {
+        return `
+          <div class="tarjeta-asistente" style="grid-column: 1 / -1; text-align:center; padding:40px;">
+            <span style="font-size:48px;">🔍</span>
+            <h3 style="margin:12px 0; font-size:22px;">No se encontraron productos</h3>
+            <p style="color:var(--texto-secundario); font-size:18px;">
+              Intenta buscar con otra palabra o revisa que esté bien escrito el nombre de la fruta o verdura.
+            </p>
+          </div>
+        `;
+      }
+
+      return items.map(item => {
+        const tieneStock = item.stock > 0;
+        return `
+          <article class="tarjeta-asistente" style="display:flex; flex-direction:column; justify-content:space-between; border-top: 5px solid ${tieneStock ? 'var(--verde-primario)' : '#cbd5e1'};">
+            <div>
+              <div style="height:120px; display:flex; align-items:center; justify-content:center; background:#f1f5f9; border-radius:12px; margin-bottom:14px; font-size:64px;" aria-hidden="true">
+                ${item.icon || "🌱"}
+              </div>
+
+              <h2 style="font-size:24px; margin:0 0 8px 0; color:var(--texto-principal);">
+                ${esc(item.name)}
+              </h2>
+
+              <div style="margin-bottom:12px;">
+                ${tieneStock
+                  ? `<span style="display:inline-flex; align-items:center; gap:6px; background:#ecfdf5; color:#065f46; font-size:18px; font-weight:700; padding:6px 14px; border-radius:24px; border:1px solid #a7f3d0;">
+                       <span>🟢</span> <span>Disponible: ${item.stock} kg en huerta</span>
+                     </span>`
+                  : `<span style="display:inline-flex; align-items:center; gap:6px; background:#fef2f2; color:#991b1b; font-size:18px; font-weight:700; padding:6px 14px; border-radius:24px; border:1px solid #fecaca;">
+                       <span>🔴</span> <span>Agotado por ahora</span>
+                     </span>`
+                }
+              </div>
+
+              <div style="font-size:28px; font-weight:800; color:var(--verde-oscuro); margin-bottom:16px;">
+                ${money(item.price)} <span style="font-size:18px; font-weight:normal; color:var(--texto-secundario);">/ por kilo</span>
+              </div>
+            </div>
+
+            <button
+              class="btn ${tieneStock ? 'btn-principal' : 'btn-secundario'}"
+              data-action="add"
+              data-id="${item.id}"
+              ${!tieneStock ? "disabled" : ""}
+              style="width:100%; min-height:56px; font-size:18px; font-weight:700;"
+            >
+              ${tieneStock
+                ? `<span>➕</span> <span>Agregar 1 kilo al carrito</span>`
+                : `<span>⛔</span> <span>Sin existencia en huerta</span>`
+              }
+            </button>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function render() {
+      const paginas = [
+        { id: "Catálogo", label: "Catálogo fresco", icono: "🥬" },
+        { id: "Mi carrito", label: "Mi carrito", icono: "🛒" },
+        { id: "Mis pedidos", label: "Mis pedidos", icono: "📦" },
+        { id: "Mis datos", label: "Mis datos", icono: "👤" }
+      ];
+
+      const kilosTotal = db.cart.reduce((sum, item) => sum + item.quantity, 0);
+
+      $("menu").innerHTML = paginas.map(p => `
+        <button
+          class="boton-menu-asistente ${p.id === page ? "activo" : ""}"
+          data-page="${p.id}"
+          style="min-height:56px; font-size:18px;"
+        >
+          <span style="font-size:24px;">${p.icono}</span>
+          <span style="flex:1;">${p.label}</span>
+          ${p.id === "Mi carrito" && kilosTotal > 0
+            ? `<span style="background:var(--acento-naranja); color:white; font-size:15px; font-weight:bold; padding:4px 10px; border-radius:20px;">${kilosTotal} kg</span>`
+            : ""
+          }
+        </button>
+      `).join("");
+
+      $("user").textContent = "Hola: " + (db.profile.name || "Cliente");
+
+      let html = "";
+
+      if (page === "Catálogo") {
+        html = `
+          <div class="tarjeta-asistente" style="margin-bottom:24px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+              <div>
+                <h1 style="font-size:28px; margin:0 0 6px 0; color:var(--texto-principal);">
+                  🥬 Frutas y Verduras recién cosechadas
+                </h1>
+                <p style="font-size:18px; color:var(--texto-secundario); margin:0;">
+                  Elige los alimentos del campo que desees recibir en tu domicilio.
+                </p>
+              </div>
+
+              <div style="flex:1; min-width:280px; max-width:420px;">
+                <label for="search" style="display:block; font-size:16px; font-weight:bold; margin-bottom:6px;">
+                  🔍 Buscar producto por nombre:
+                </label>
+                <input
+                  id="search"
+                  class="entrada-campo"
+                  placeholder="Escribe tomate, lechuga, maíz..."
+                  aria-label="Buscar producto"
+                  style="min-height:56px; font-size:18px;"
+                >
+              </div>
+            </div>
+          </div>
+
+          <div id="catalog" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap:22px;">
+            ${catalog()}
+          </div>
+        `;
+      }
+
+      if (page === "Mi carrito") {
+        html = db.cart.length
+          ? `
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap:24px;">
+
+              <!-- COLUMNA 1: LISTADO DE PRODUCTOS SELECCIONADOS -->
+              <section class="tarjeta-asistente">
+                <h2 style="font-size:24px; margin:0 0 16px 0; display:flex; align-items:center; gap:8px;">
+                  <span>🛒</span> <span>Tus productos seleccionados (${kilosTotal} kg)</span>
+                </h2>
+
+                <div class="aviso-asistente" style="font-size:16px; margin-bottom:16px;">
+                  <span>ℹ️</span>
+                  <div>
+                    <strong>Nota importante sobre existencia:</strong>
+                    Al presionar confirmar pedido, los kilos solicitados se descontarán automáticamente de la cosecha disponible de la huerta.
+                  </div>
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:14px;">
+                  ${db.cart.map(item => {
+                    const p = product(item.id);
+                    if (!p) return "";
+                    const subtotal = (p.price * item.quantity);
+                    return `
+                      <div style="padding:16px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                          <div style="display:flex; align-items:center; gap:10px;">
+                            <span style="font-size:32px;">${p.icon || "🌱"}</span>
+                            <div>
+                              <strong style="font-size:20px; color:var(--texto-principal);">${esc(p.name)}</strong>
+                              <div style="font-size:16px; color:var(--texto-secundario);">${money(p.price)} por kilo</div>
+                            </div>
+                          </div>
+                          <div style="font-size:22px; font-weight:800; color:var(--verde-oscuro);">
+                            ${money(subtotal)}
+                          </div>
+                        </div>
+
+                        <!-- BOTONES DE CANTIDAD GRANDES Y ACCESIBLES -->
+                        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px;">
+                          <button
+                            class="btn btn-secundario"
+                            data-action="minus"
+                            data-id="${item.id}"
+                            style="min-height:56px; min-width:56px; font-size:24px; font-weight:bold; padding:0 18px;"
+                            title="Restar 1 kilo"
+                          >
+                            − Quitar 1 kg
+                          </button>
+
+                          <span style="font-size:20px; font-weight:800; min-width:80px; text-align:center; background:white; padding:12px; border-radius:8px; border:2px solid var(--borde-fuerte);">
+                            ${item.quantity} kg
+                          </span>
+
+                          <button
+                            class="btn btn-secundario"
+                            data-action="add"
+                            data-id="${item.id}"
+                            style="min-height:56px; min-width:56px; font-size:24px; font-weight:bold; padding:0 18px;"
+                            title="Sumar 1 kilo"
+                          >
+                            + Agregar 1 kg
+                          </button>
+
+                          <button
+                            class="btn btn-peligro"
+                            data-action="remove"
+                            data-id="${item.id}"
+                            style="min-height:56px; font-size:16px; margin-left:auto;"
+                          >
+                            <span>🗑️</span> <span>Quitar producto</span>
+                          </button>
+                        </div>
+                      </div>
+                    `;
+                  }).join("")}
+                </div>
+
+                <div style="margin-top:20px; padding:20px; background:#f1f5f9; border-radius:12px; display:flex; justify-content:space-between; align-items:center;">
+                  <div>
+                    <span style="font-size:18px; color:var(--texto-secundario); display:block;">Total a pagar al recibir:</span>
+                    <strong style="font-size:16px; color:#15803d;">Peso total: ${kilosTotal} kg</strong>
+                  </div>
+                  <strong style="font-size:32px; color:var(--verde-oscuro);">${money(total())}</strong>
+                </div>
+              </section>
+
+              <!-- COLUMNA 2: DATOS DE ENTREGA Y CONFIRMACIÓN -->
+              <section class="tarjeta-asistente">
+                <h2 style="font-size:24px; margin:0 0 16px 0; display:flex; align-items:center; gap:8px;">
+                  <span>🏡</span> <span>¿A dónde te enviamos tu pedido?</span>
+                </h2>
+
+                <form id="checkout" style="display:flex; flex-direction:column; gap:16px;">
+                  <div>
+                    <label for="name" class="etiqueta-campo">
+                      👤 Nombre y Apellidos de quien recibe:
+                    </label>
+                    <input
+                      id="name"
+                      name="name"
+                      class="entrada-campo"
+                      value="${esc(db.profile.name)}"
+                      placeholder="Ejemplo: Juan Pérez Gómez"
+                      required
+                      maxlength="80"
+                      style="min-height:56px; font-size:18px;"
+                    >
+                  </div>
+
+                  <div>
+                    <label for="phone" class="etiqueta-campo">
+                      📞 Teléfono de contacto (10 dígitos):
+                    </label>
+                    <input
+                      id="phone"
+                      name="phone"
+                      class="entrada-campo"
+                      type="tel"
+                      inputmode="numeric"
+                      pattern="[0-9]{10}"
+                      maxlength="10"
+                      value="${esc(db.profile.phone)}"
+                      placeholder="Ejemplo: 5512345678"
+                      required
+                      style="min-height:56px; font-size:18px;"
+                    >
+                  </div>
+
+                  <div>
+                    <label for="address" class="etiqueta-campo">
+                      📍 Dirección completa de entrega (Calle, número, colonia, municipio):
+                    </label>
+                    <textarea
+                      id="address"
+                      name="address"
+                      class="entrada-campo"
+                      required
+                      maxlength="300"
+                      placeholder="Ejemplo: Calle Hidalgo #123, Col. Centro, Toluca. Casa con portón café."
+                      style="min-height:100px; font-size:18px;"
+                    >${esc(db.profile.address)}</textarea>
+                  </div>
+
+                  <div class="aviso-asistente" style="font-size:16px; margin-top:4px;">
+                    <span>💵</span>
+                    <div>
+                      <strong>Pago en efectivo o contra-entrega:</strong>
+                      Pagas cuando el transportista llegue con tu producto fresco a la puerta de tu hogar.
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    class="btn btn-principal"
+                    style="min-height:64px; font-size:22px; font-weight:800; margin-top:8px;"
+                  >
+                    <span>✅</span> <span>Confirmar mi pedido ahora</span>
+                  </button>
+                </form>
+              </section>
+
+            </div>
+          `
+          : `
+            <div class="tarjeta-asistente" style="text-align:center; padding:50px 20px;">
+              <span style="font-size:64px;">🛒</span>
+              <h2 style="font-size:26px; margin:16px 0 8px 0;">Tu carrito está vacío</h2>
+              <p style="font-size:18px; color:var(--texto-secundario); max-width:500px; margin:0 auto 24px auto;">
+                Aún no has agregado productos. Revisa el catálogo para seleccionar frutas y verduras cosechadas recientemente.
+              </p>
+              <button
+                class="btn btn-principal"
+                data-page="Catálogo"
+                style="min-height:56px; font-size:20px; font-weight:bold; padding:0 32px;"
+              >
+                <span>🥬</span> <span>Ir a ver el Catálogo</span>
+              </button>
+            </div>
+          `;
+      }
+
+      if (page === "Mis pedidos") {
+        html = `
+          <div class="tarjeta-asistente">
+            <h2 style="font-size:26px; margin:0 0 8px 0; display:flex; align-items:center; gap:10px;">
+              <span>📦</span> <span>Historial de tus pedidos</span>
+            </h2>
+            <p style="font-size:18px; color:var(--texto-secundario); margin:0 0 20px 0;">
+              Aquí puedes ver en qué etapa va cada uno de tus pedidos desde que sale del campo hasta que llega a tu hogar.
+            </p>
+
+            ${
+              [...db.orders]
+                .reverse()
+                .map(order => {
+                  const estadoClase = order.status === "Cancelado"
+                    ? "background:#fee2e2; color:#991b1b; border:1px solid #f87171;"
+                    : (order.status === "Entregado"
+                      ? "background:#dcfce7; color:#166534; border:1px solid #4ade80;"
+                      : "background:#fef3c7; color:#92400e; border:1px solid #fcd34d;");
+
+                  const estadoIcono = order.status === "Cancelado"
+                    ? "❌"
+                    : (order.status === "Entregado"
+                      ? "🏡 Entregado con éxito"
+                      : (order.status === "En camino" ? "🚚 En camino a tu casa" : "📦 En preparación"));
+
+                  return `
+                    <article style="padding:20px; border:2px solid #e2e8f0; border-radius:14px; margin-bottom:20px; background:#ffffff;">
+                      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:12px;">
+                        <div>
+                          <strong style="font-size:22px; color:var(--verde-oscuro);">
+                            Pedido #${order.number}
+                          </strong>
+                          <span style="display:block; font-size:16px; color:var(--texto-secundario);">
+                            📅 Fecha de compra: ${dateText(order.createdAt)}
+                          </span>
+                        </div>
+
+                        <span style="font-size:18px; font-weight:bold; padding:8px 16px; border-radius:24px; ${estadoClase}">
+                          ${estadoIcono}
+                        </span>
+                      </div>
+
+                      <div style="background:#f8fafc; padding:14px; border-radius:10px; margin-bottom:12px;">
+                        <strong style="display:block; font-size:16px; margin-bottom:6px; color:var(--texto-secundario);">Alimentos solicitados:</strong>
+                        ${order.items.map(item => `
+                          <div style="font-size:18px; padding:4px 0; display:flex; justify-content:space-between;">
+                            <span>🥦 <strong>${esc(item.name)}</strong> (${item.quantity} kg)</span>
+                            <span style="font-weight:700;">${money(item.price * item.quantity)}</span>
+                          </div>
+                        `).join("")}
+                      </div>
+
+                      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-top:12px; border-top:1px dashed #cbd5e1; padding-top:12px;">
+                        <div>
+                          <div style="font-size:16px; color:var(--texto-secundario);">
+                            📍 Dirección registrada: <strong>${esc(order.customer.address)}</strong>
+                          </div>
+                          <div style="font-size:16px; color:var(--texto-secundario);">
+                            📞 Teléfono: <strong>${esc(order.customer.phone)}</strong>
+                          </div>
+                        </div>
+
+                        <div style="text-align:right;">
+                          <span style="font-size:16px; color:var(--texto-secundario); display:block;">Total del pedido:</span>
+                          <strong style="font-size:26px; color:var(--verde-oscuro);">${money(order.total)}</strong>
+                        </div>
+                      </div>
+
+                      ${order.status === "Pendiente" ? `
+                        <div style="margin-top:16px; text-align:right;">
+                          <button
+                            class="btn btn-peligro"
+                            data-action="cancel"
+                            data-id="${order.number}"
+                            style="min-height:56px; font-size:18px; font-weight:bold; padding:0 24px;"
+                          >
+                            <span>❌</span> <span>Cancelar este pedido</span>
+                          </button>
+                        </div>
+                      ` : ""}
+                    </article>
+                  `;
+                }).join("") ||
+              `
+                <div style="text-align:center; padding:40px; background:#f8fafc; border-radius:12px;">
+                  <span style="font-size:54px;">📦</span>
+                  <h3 style="font-size:22px; margin:12px 0 6px 0;">Aún no tienes pedidos registrados</h3>
+                  <p style="font-size:18px; color:var(--texto-secundario);">
+                    Cuando realices una compra en el catálogo, podrás darle seguimiento aquí mismo.
+                  </p>
+                </div>
+              `
+            }
+          </div>
+        `;
+      }
+
+      if (page === "Mis datos") {
+        html = `
+          <section class="tarjeta-asistente" style="max-width:700px; margin:0 auto;">
+            <h2 style="font-size:26px; margin:0 0 10px 0; display:flex; align-items:center; gap:10px;">
+              <span>👤</span> <span>Mis datos de entrega</span>
+            </h2>
+            <p style="font-size:18px; color:var(--texto-secundario); margin:0 0 24px 0;">
+              Guarda tus datos para que no tengas que escribirlos cada vez que hagas un pedido de frutas y verduras.
+            </p>
+
+            <form id="profile" style="display:flex; flex-direction:column; gap:18px;">
+              <div>
+                <label for="profileName" class="etiqueta-campo">
+                  👤 Nombre completo:
+                </label>
+                <input
+                  id="profileName"
+                  name="name"
+                  class="entrada-campo"
+                  required
+                  maxlength="80"
+                  value="${esc(db.profile.name)}"
+                  placeholder="Tu nombre completo"
+                  style="min-height:56px; font-size:18px;"
+                >
+              </div>
+
+              <div>
+                <label for="profilePhone" class="etiqueta-campo">
+                  📞 Número de teléfono (10 dígitos):
+                </label>
+                <input
+                  id="profilePhone"
+                  name="phone"
+                  class="entrada-campo"
+                  type="tel"
+                  inputmode="numeric"
+                  pattern="[0-9]{10}"
+                  maxlength="10"
+                  required
+                  value="${esc(db.profile.phone)}"
+                  placeholder="Tu teléfono celular"
+                  style="min-height:56px; font-size:18px;"
+                >
+              </div>
+
+              <div>
+                <label for="profileAddress" class="etiqueta-campo">
+                  📍 Dirección de tu hogar o negocio:
+                </label>
+                <textarea
+                  id="profileAddress"
+                  name="address"
+                  class="entrada-campo"
+                  required
+                  maxlength="300"
+                  placeholder="Calle, número, colonia, referencias para el transportista"
+                  style="min-height:100px; font-size:18px;"
+                >${esc(db.profile.address)}</textarea>
+              </div>
+
+              <button
+                type="submit"
+                class="btn btn-principal"
+                style="min-height:56px; font-size:20px; font-weight:bold; margin-top:8px;"
+              >
+                <span>💾</span> <span>Guardar mis datos</span>
+              </button>
+            </form>
+          </section>
+        `;
+      }
+
+      $("content").innerHTML = html;
+    }
+
+    document.addEventListener("click", event => {
+      const button = event.target.closest("[data-page], [data-action]");
+      if (!button) return;
+
+      if (button.dataset.page) {
+        page = button.dataset.page;
+        notify("");
+        render();
+        return;
+      }
+
+      const action = button.dataset.action;
+      const id = Number(button.dataset.id);
+
+      if (action === "cancel") {
+        const order = db.orders.find(item => item.number === id);
+        if (!order || order.status !== "Pendiente") return;
+
+        if (!confirm("¿Deseas cancelar el pedido #" + id + "?")) return;
+
+        guardar("cancelar", { id }, "El pedido #" + id + " fue cancelado correctamente.", null, "info");
+        return;
+      }
+
+      const p = product(id);
+      if (!p) return;
+
+      const item = db.cart.find(entry => entry.id === id);
+
+      if (action === "add") {
+        if ((item?.quantity || 0) >= p.stock) {
+          notify(`⚠️ Lo sentimos, solo hay ${p.stock} kg disponibles en huerta para ${p.name}.`, "error");
+          return;
+        }
+        guardar("agregar", { id }, `Se agregó 1 kg de ${p.name} a tu carrito.`, null, "exito");
+      }
+
+      if (action === "minus" && item) {
+        guardar("restar", { id }, `Se descontó 1 kg de ${p.name}.`, null, "info");
+      }
+
+      if (action === "remove") {
+        guardar("quitar", { id }, `Se quitó ${p.name} de tu carrito.`, null, "info");
+      }
+    });
+
+    document.addEventListener("input", event => {
+      if (event.target.id === "search") {
+        $("catalog").innerHTML = catalog(event.target.value);
+      }
+    });
+
+    document.addEventListener("submit", event => {
+      if (!["checkout", "profile"].includes(event.target.id)) return;
+
+      event.preventDefault();
+      const values = Object.fromEntries(new FormData(event.target));
+      const customer = {
+        name: values.name.trim(),
+        phone: values.phone.trim(),
+        address: values.address.trim()
+      };
+
+      if (!customer.name || !customer.address || !/^[0-9]{10}$/.test(customer.phone)) {
+        notify("Por favor revisa que tu nombre, teléfono (10 números) y dirección estén completos.", "error");
+        return;
+      }
+
+      if (event.target.id === "checkout") {
+        if (!db.cart.length) return;
+
+        if (db.cart.some(item => item.quantity > product(item.id).stock)) {
+          notify("Algunos productos de tu carrito ya no tienen suficiente cosecha disponible. Revisa las cantidades.", "error");
+          return;
+        }
+
+        const totalKilos = db.cart.reduce((sum, item) => sum + item.quantity, 0);
+
+        guardar(
+          "pedido",
+          customer,
+          `🎉 ¡Tu pedido ha sido registrado con éxito! Se descontaron ${totalKilos} kg de la cosecha disponible de la huerta. En breve el transportista preparará la entrega.`,
+          () => { page = "Mis pedidos"; },
+          "exito"
+        );
+        return;
+      }
+
+      guardar("guardar_perfil", customer, "Tus datos personales y de entrega se guardaron correctamente.", null, "exito");
+    });
+
+    agregarBotonSalir();
+
+    (async () => {
+      try {
+        db = (await api("cargar")).datos;
+      } catch (error) {
+        notify(error.message, "error");
+      }
+
+      render();
+
+      iniciarSincronizacion(async () => {
+        try {
+          db = (await api("cargar")).datos;
+          render();
+        } catch (_) {}
+      }, 25000);
+    })();
+  </script>
+</body>
+</html>
