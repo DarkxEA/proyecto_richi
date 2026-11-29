@@ -13,24 +13,25 @@
     }
 
     :root {
-      --verde: #1f6b43;
-      --verde-oscuro: #174d32;
-      --verde-claro: #e9f4e9;
-      --lima: #b9d96b;
-      --texto: #20352a;
-      --gris: #718076;
-      --borde: #e2e9e2;
+      --verde: #166534;
+      --verde-oscuro: #14532d;
+      --verde-claro: #dcfce7;
+      --lima: #bef264;
+      --texto: #0f172a;
+      --gris: #475569;
+      --borde: #cbd5e1;
     }
 
     body {
       min-height: 100vh;
-      font-family: "Segoe UI", Arial, sans-serif;
-      background: #f3f7f1;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #f8fafc;
       display: flex;
       justify-content: center;
       align-items: center;
       padding: 24px;
       color: var(--texto);
+      font-size: 18px;
     }
 
     .contenedor {
@@ -206,30 +207,31 @@
     }
 
     .encabezado h2 {
-      font-size: 28px;
+      font-size: 32px;
       margin-bottom: 8px;
       letter-spacing: -.7px;
     }
 
     .encabezado p {
       color: var(--gris);
-      font-size: 14px;
+      font-size: 18px;
       line-height: 1.5;
     }
 
     .campo {
-      margin-bottom: 18px;
+      margin-bottom: 20px;
     }
 
     .campo.campo-registro {
-      margin-bottom: 13px;
+      margin-bottom: 16px;
     }
 
     .campo label {
       display: block;
-      font-size: 13px;
-      font-weight: 700;
-      margin-bottom: 7px;
+      font-size: 18px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      color: var(--texto);
     }
 
     .entrada {
@@ -239,19 +241,20 @@
     .entrada input,
     .entrada select {
       width: 100%;
-      height: 48px;
-      border: 1px solid var(--borde);
+      min-height: 56px;
+      height: 56px;
+      border: 2px solid var(--borde);
       border-radius: 12px;
-      padding: 0 45px;
+      padding: 0 50px 0 52px;
       outline: none;
-      font-size: 14px;
-      background: #fbfcfa;
+      font-size: 18px;
+      background: #ffffff;
       color: var(--texto);
       transition: .2s;
     }
 
     .entrada select {
-      padding: 0 40px 0 45px;
+      padding: 0 45px 0 52px;
       appearance: none;
       -webkit-appearance: none;
       -moz-appearance: none;
@@ -260,33 +263,33 @@
 
     .entrada input:focus,
     .entrada select:focus {
-      border-color: #5a9a70;
-      box-shadow: 0 0 0 4px rgba(69,142,88,.12);
+      border-color: var(--verde);
+      box-shadow: 0 0 0 4px rgba(22, 101, 52, .18);
       background: white;
     }
 
     .entrada input::placeholder {
-      color: #a1ada3;
+      color: #94a3b8;
     }
 
     .icono-campo {
       position: absolute;
-      left: 15px;
+      left: 18px;
       top: 50%;
       transform: translateY(-50%);
-      color: #819185;
+      color: #64748b;
       pointer-events: none;
-      font-size: 14px;
+      font-size: 20px;
     }
 
     .flecha-select {
       position: absolute;
-      right: 15px;
+      right: 18px;
       top: 50%;
       transform: translateY(-50%);
       pointer-events: none;
-      color: #819185;
-      font-size: 11px;
+      color: #64748b;
+      font-size: 14px;
     }
 
     .ver-password {
@@ -294,35 +297,41 @@
       right: 12px;
       top: 50%;
       transform: translateY(-50%);
-      border: none;
-      background: transparent;
-      color: var(--verde);
+      border: 2px solid #cbd5e1;
+      border-radius: 8px;
+      background: #f1f5f9;
+      color: var(--verde-oscuro);
       font-weight: bold;
       cursor: pointer;
-      padding: 6px;
-      font-size: 12px;
+      padding: 8px 14px;
+      font-size: 16px;
+      min-height: 40px;
     }
 
     .opciones {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      margin: 2px 0 20px;
-      font-size: 12px;
+      gap: 12px;
+      margin: 8px 0 22px;
+      font-size: 16px;
     }
 
     .recordarme {
       display: flex;
       align-items: center;
-      gap: 7px;
-      color: var(--gris);
+      gap: 10px;
+      color: var(--texto);
       cursor: pointer;
+      font-size: 17px;
+      font-weight: 600;
     }
 
     .recordarme input {
       accent-color: var(--verde);
       cursor: pointer;
+      width: 24px;
+      height: 24px;
     }
 
     a {
@@ -330,6 +339,7 @@
       text-decoration: none;
       font-weight: 700;
       cursor: pointer;
+      font-size: 17px;
     }
 
     a:hover {
@@ -338,16 +348,21 @@
 
     .boton-login {
       width: 100%;
-      height: 50px;
+      min-height: 58px;
+      height: 58px;
       border: none;
       border-radius: 12px;
       background: var(--verde);
       color: white;
-      font-size: 14px;
-      font-weight: bold;
+      font-size: 20px;
+      font-weight: 800;
       cursor: pointer;
-      box-shadow: 0 8px 18px rgba(31,107,67,.18);
+      box-shadow: 0 8px 18px rgba(22, 101, 52, .24);
       transition: .2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
     }
 
     .boton-login:hover {
@@ -357,42 +372,45 @@
 
     .mensaje {
       display: none;
-      padding: 12px 14px;
-      margin-bottom: 16px;
-      border-radius: 10px;
-      font-size: 13px;
+      padding: 14px 18px;
+      margin-bottom: 18px;
+      border-radius: 12px;
+      font-size: 17px;
       line-height: 1.5;
     }
 
     .mensaje.error {
       display: block;
-      background: #fff0ef;
-      color: #9c3030;
-      border: 1px solid #f5d3d0;
+      background: #fef2f2;
+      color: #991b1b;
+      border: 2px solid #fecaca;
+      font-weight: 600;
     }
 
     .mensaje.info {
       display: block;
-      background: #eef7ee;
-      color: #285e3b;
-      border: 1px solid #d4e9d5;
+      background: #eff6ff;
+      color: #1e40af;
+      border: 2px solid #bfdbfe;
     }
 
     .mensaje.success {
       display: block;
-      background: #eaf6ec;
-      color: #175432;
-      border: 1px solid #bce3c4;
-      font-weight: 600;
+      background: #ecfdf5;
+      color: #065f46;
+      border: 2px solid #a7f3d0;
+      font-weight: 700;
     }
 
     .separador {
       display: flex;
       align-items: center;
-      gap: 13px;
-      margin: 22px 0;
-      color: #9aa69c;
-      font-size: 11px;
+      gap: 12px;
+      margin: 24px 0 16px;
+      color: var(--gris);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: .5px;
     }
 
     .separador::before,
@@ -405,8 +423,9 @@
 
     .registro {
       text-align: center;
-      color: var(--gris);
-      font-size: 13px;
+      color: var(--texto);
+      font-size: 18px;
+      font-weight: 600;
     }
 
     .legal {

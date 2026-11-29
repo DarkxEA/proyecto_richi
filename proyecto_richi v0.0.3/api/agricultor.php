@@ -135,6 +135,12 @@ switch ($d['accion'] ?? '') {
         $fechaC = fecha($d['date'] ?? '', 'La fecha de cosecha');
         $notas  = texto_opcional($d['notes'] ?? '', 1000, 'Las observaciones');
 
+        // Validar existencia y etapa de la parcela
+        $parcela = parcela_propia($conexion, $uid, $pid);
+        if ($parcela['etapa'] !== 'Cosecha') {
+            fallar("No se puede registrar la cosecha: la parcela '{$parcela['nombre']}' está en etapa '{$parcela['etapa']}'. Solo se puede cosechar cuando esté en etapa 'Cosecha'.");
+        }
+
         try {
             $st = $conexion->prepare('CALL sp_registrar_cosecha_agricultor(?, ?, ?, ?, ?)');
             $st->execute([$uid, $pid, $kg, $fechaC, $notas]);

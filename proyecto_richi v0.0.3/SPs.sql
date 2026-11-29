@@ -84,6 +84,7 @@ CREATE PROCEDURE sp_registrar_cosecha_agricultor(
 BEGIN
     DECLARE v_cultivo VARCHAR(80);
     DECLARE v_siembra DATE;
+    DECLARE v_etapa   VARCHAR(20);
 
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
@@ -93,12 +94,17 @@ BEGIN
 
     START TRANSACTION;
 
-    SELECT cultivo, fecha_siembra INTO v_cultivo, v_siembra
+    SELECT cultivo, fecha_siembra, etapa INTO v_cultivo, v_siembra, v_etapa
     FROM parcelas
     WHERE id = p_parcela_id AND usuario_id = p_usuario_id;
 
     IF v_cultivo IS NULL THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La parcela no existe o no te pertenece.';
+    END IF;
+
+    -- EXCEPCIÓN: Solo se permite cosechar si la parcela está en etapa 'Cosecha'
+    IF v_etapa <> 'Cosecha' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No se puede cosechar: la parcela no se encuentra en etapa de Cosecha.';
     END IF;
 
     IF p_kg <= 0 THEN
