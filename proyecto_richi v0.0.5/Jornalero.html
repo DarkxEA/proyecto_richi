@@ -795,7 +795,9 @@
     (async () => {
       $("content").innerHTML = renderSkeletonTarjetas(3);
       try {
-        data = (await api("cargar")).datos;
+        const res = await api("cargar");
+        if (res && res.datos) data = res.datos;
+        else throw new Error("El servidor no devolvió los datos del jornalero.");
       } catch (error) {
         notify(error.message, "error");
       }

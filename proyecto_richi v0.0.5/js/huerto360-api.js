@@ -21,15 +21,25 @@ async function apiLlamar(url, accion, datos = {}) {
     throw new Error("Sesión no válida o expirada.");
   }
 
-  let json = {};
+  let texto = "";
   try {
-    json = await respuesta.json();
+    texto = await respuesta.text();
   } catch {
-    /* Respuesta vacía o no JSON */
+    throw new Error("No se pudo leer la respuesta del servidor.");
   }
 
-  if (!respuesta.ok || json.error) {
-    throw new Error(json.error || "Ocurrió un error en el servidor.");
+  let json = null;
+  if (texto.trim() !== "") {
+    try {
+      json = JSON.parse(texto);
+    } catch {
+      const muestra = texto.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 180);
+      throw new Error(`El servidor devolvió una respuesta inesperada (HTTP ${respuesta.status}): ${muestra || "sin contenido JSON"}`);
+    }
+  }
+
+  if (!respuesta.ok || !json || typeof json !== "object" || json.error) {
+    throw new Error(json?.error || `Ocurrió un error en el servidor (HTTP ${respuesta.status}).`);
   }
 
   return json;

@@ -880,7 +880,9 @@
     (async () => {
       $("content").innerHTML = renderSkeletonTarjetas(3);
       try {
-        db = (await api("cargar")).datos;
+        const res = await api("cargar");
+        if (res && res.datos) db = res.datos;
+        else throw new Error("El servidor no devolvió los datos del agricultor.");
       } catch (error) {
         notify(error.message, "error");
       } finally {
