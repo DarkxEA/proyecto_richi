@@ -794,6 +794,29 @@ function validarTelefonoRealJS(telefono) {
   return { valido: true, valor: digitos };
 }
 
+function validarDireccionRealJS(dir) {
+  const limpio = String(dir || "").trim().replace(/\s+/g, " ");
+  if (/GPS:\s*-?\d+\.\d+,\s*-?\d+\.\d+/.test(limpio) && limpio.length >= 15) {
+    return { valido: true, valor: limpio };
+  }
+  if (limpio.length < 15) {
+    return { valido: false, error: "Escribe una dirección completa (mínimo calle, colonia y municipio, o usa el mapa/GPS)." };
+  }
+  const palabras = limpio.split(" ").filter(p => p.length >= 2);
+  if (palabras.length < 3) {
+    return { valido: false, error: "La dirección debe incluir al menos calle, colonia y ciudad/referencia." };
+  }
+  // Detectar texto sin sentido (5+ consonantes seguidas o palabras repetidas sin número/calle)
+  if (/[bcdfghjklmnpqrstvwxyz]{5,}/i.test(limpio)) {
+    return { valido: false, error: "La dirección parece tener texto inválido. Escribe una dirección real o usa el mapa/GPS." };
+  }
+  const unicas = new Set(palabras.map(p => p.toLowerCase()));
+  if (unicas.size <= 2 && !/\d/.test(limpio)) {
+    return { valido: false, error: "Evita repetir palabras; escribe calle, número o referencia real." };
+  }
+  return { valido: true, valor: limpio };
+}
+
 /* =====================================================================
    UTILIDADES DE CARGA (SKELETONS Y SPINNERS EN BOTONES)
    ===================================================================== */

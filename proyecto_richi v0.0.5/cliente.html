@@ -756,13 +756,20 @@
           const v = addrEl.value.trim();
           if (!v) {
             addrEl.classList.remove("campo-valido", "campo-invalido");
+            ayudaAddr.className = "ayuda-campo info";
+            ayudaAddr.innerHTML = `<span>💡</span> <span>Incluye calle, número, colonia y una referencia (o usa el mapa / GPS).</span>`;
             return;
           }
-          const ok = v.length >= 10;
-          addrEl.classList.toggle("campo-valido", ok);
-          addrEl.classList.toggle("campo-invalido", !ok);
+          const r = validarDireccionRealJS(v);
+          addrEl.classList.toggle("campo-valido", r.valido);
+          addrEl.classList.toggle("campo-invalido", !r.valido);
+          ayudaAddr.className = "ayuda-campo " + (r.valido ? "ok" : "error");
+          ayudaAddr.innerHTML = r.valido
+            ? `<span>✅</span> <span>Dirección válida para entrega.</span>`
+            : `<span>⚠️</span> <span>${esc(r.error)}</span>`;
         };
         addrEl.addEventListener("input", validarA);
+        if (addrEl.value.trim()) validarA();
       }
     }
 
@@ -842,9 +849,10 @@
       }
 
       mapaInstancia = L.map(cont).setView([latInicial, lngInicial], zoom);
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
         maxZoom: 19,
-        attribution: "© OpenStreetMap"
+        subdomains: "abcd",
+        attribution: "© OpenStreetMap © CARTO"
       }).addTo(mapaInstancia);
 
       mapaMarcador = L.marker([latInicial, lngInicial], { draggable: true }).addTo(mapaInstancia);
@@ -1104,8 +1112,9 @@
         dirFinal = `${dirFinal} | ${values.horario}`.slice(0, 255);
       }
 
-      if (dirFinal.length < 8) {
-        notify("Por favor escribe tu dirección completa o usa el mapa / GPS para ubicar tu hogar.", "error");
+      const valDir = validarDireccionRealJS(dirFinal);
+      if (!valDir.valido) {
+        notify(valDir.error, "error");
         $("addressInput")?.focus();
         return;
       }

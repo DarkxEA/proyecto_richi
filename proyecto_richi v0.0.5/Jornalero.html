@@ -806,8 +806,15 @@
 
       iniciarSincronizacion(async () => {
         try {
-          data = (await api("cargar")).datos;
-          render();
+          const el = document.activeElement;
+          const escribiendo = el && ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName);
+          const hayTexto = Array.from(document.querySelectorAll("#content input[type='text'], #content input[type='number'], #content textarea")).some(i => i.value.trim() !== "");
+          if (escribiendo || hayTexto) return;
+          const res = await api("cargar");
+          if (res?.datos) {
+            data = res.datos;
+            render();
+          }
         } catch (_) {}
       }, 25000);
     })();

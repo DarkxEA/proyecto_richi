@@ -680,8 +680,15 @@
 
       iniciarSincronizacion(async () => {
         try {
-          db = (await api("cargar")).datos;
-          render();
+          const el = document.activeElement;
+          const escribiendo = el && ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName);
+          const hayTexto = Array.from(document.querySelectorAll("#content input[type='text'], #content textarea")).some(i => i.value.trim() !== "");
+          if (escribiendo || hayTexto) return;
+          const res = await api("cargar");
+          if (res?.datos) {
+            db = res.datos;
+            render();
+          }
         } catch (_) {}
       }, 25000);
     })();

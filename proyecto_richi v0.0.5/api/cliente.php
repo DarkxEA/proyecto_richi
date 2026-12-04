@@ -77,9 +77,15 @@ function estado(PDO $bd, int $uid): array
 function datos_cliente(array $d): array
 {
     $nombre = validar_nombre_completo($d['name'] ?? '');
-    $dir    = texto($d['address'] ?? '', 255, 'La dirección');
-    if (mb_strlen($dir) < 8) {
-        fallar('Escribe una dirección más completa o usa el mapa / ubicación GPS.');
+    $dir    = preg_replace('/\s+/u', ' ', texto($d['address'] ?? '', 255, 'La dirección'));
+    if (!preg_match('/GPS:\s*-?\d+\.\d+,\s*-?\d+\.\d+/', $dir)) {
+        if (mb_strlen($dir) < 15) {
+            fallar('Escribe una dirección más completa (calle, colonia y municipio, o usa el mapa/GPS).');
+        }
+        $palabras = array_values(array_filter(explode(' ', $dir), fn($p) => mb_strlen($p) >= 2));
+        if (count($palabras) < 3 || preg_match('/[bcdfghjklmnpqrstvwxyz]{5,}/i', $dir)) {
+            fallar('La dirección parece inválida. Escribe una dirección real o usa el mapa/GPS.');
+        }
     }
     $tel    = validar_telefono_real($d['phone'] ?? '');
     return [$nombre, $tel, $dir];
