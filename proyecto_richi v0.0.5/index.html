@@ -682,22 +682,13 @@
         </div>
       </div>
 
-      <!-- VISTA: VERIFICAR CÓDIGO DE 6 DÍGITOS (CORREO Y TELÉFONO) -->
+      <!-- VISTA: VERIFICAR CÓDIGO DE 6 DÍGITOS (ENVÍO REAL) -->
       <div id="vistaVerificarCodigo" class="vista-formulario" style="display: none;">
         <div class="encabezado">
-          <h2>🔐 Verifica tu correo y teléfono</h2>
+          <h2>🔐 Verifica tu código</h2>
           <p id="textoDestinoCodigo">
-            Escribe el código de 6 dígitos que enviamos para confirmar que tus datos son reales.
+            Revisa tu correo electrónico o SMS e ingresa el código de 6 dígitos que te enviamos.
           </p>
-        </div>
-
-        <div id="cajaSimuladorCodigo" class="alerta-asistente aviso-asistente" style="margin-bottom:20px; display:none;">
-          <span class="icono-alerta">📩</span>
-          <div>
-            <strong style="display:block; font-size:18px; margin-bottom:4px;">Bandeja de prueba (SMS / Correo):</strong>
-            <span>Tu código de verificación es: <strong id="valorCodigoDemo" style="font-size:24px; letter-spacing:4px; color:#14532d; background:#dcfce7; padding:4px 12px; border-radius:10px;">000000</strong></span>
-            <small style="display:block; margin-top:6px; font-size:15px;">(En servidor con SMTP/Twilio se envía directo a tu bandeja o celular; aquí se muestra para pruebas).</small>
-          </div>
         </div>
 
         <form id="verificarForm" novalidate>
@@ -927,19 +918,12 @@
       correo.focus();
     }
 
-    function irAVerificar(correoTxt, telTxt, codigoDemo) {
+    function irAVerificar(mensajeServidor, correoTxt, telTxt) {
       vistaLogin.style.display = "none";
       vistaRegistro.style.display = "none";
       vistaVerificarCodigo.style.display = "block";
       document.getElementById("textoDestinoCodigo").textContent =
-        `Enviamos un código de 6 dígitos al correo ${correoTxt} y por SMS al ${telTxt}.`;
-      const cajaDemo = document.getElementById("cajaSimuladorCodigo");
-      if (codigoDemo) {
-        document.getElementById("valorCodigoDemo").textContent = codigoDemo;
-        cajaDemo.style.display = "flex";
-      } else {
-        cajaDemo.style.display = "none";
-      }
+        mensajeServidor || `Enviamos un código de 6 dígitos a ${correoTxt} y/o ${telTxt}.`;
       const msgV = document.getElementById("mensajeVerificacion");
       msgV.className = "mensaje";
       document.getElementById("codigoVerificacion").value = "";
@@ -1043,7 +1027,7 @@
             return;
           }
 
-          irAVerificar(valCorreo.valor, valTel.valor, json.codigo_demo);
+          irAVerificar(json.mensaje, valCorreo.valor, valTel.valor);
         } catch {
           mostrarMensajeRegistro("No se pudo conectar con el servidor. Revisa que XAMPP esté encendido.", "error");
         }
@@ -1102,8 +1086,7 @@
         const { ok, json } = await enviar("api/registro.php", ultimoPayloadRegistro);
         const msgV = document.getElementById("mensajeVerificacion");
         if (ok) {
-          if (json.codigo_demo) document.getElementById("valorCodigoDemo").textContent = json.codigo_demo;
-          msgV.textContent = "🔄 Nuevo código de 6 dígitos generado y enviado.";
+          msgV.textContent = "🔄 " + (json.mensaje || "Nuevo código de 6 dígitos enviado.");
           msgV.className = "mensaje info";
         } else {
           msgV.textContent = json.error || "No se pudo reenviar.";
