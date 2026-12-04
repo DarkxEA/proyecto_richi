@@ -2,6 +2,7 @@
 set -e
 
 echo "=== [1/4] Instalando MariaDB y habilitando PDO MySQL en PHP ==="
+sudo rm -f /etc/apt/sources.list.d/yarn.list || true
 sudo apt-get update
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y mariadb-server
 
