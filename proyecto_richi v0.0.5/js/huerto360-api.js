@@ -607,6 +607,113 @@ function inicializarDictadoVoz(contenedorObjetivo = null) {
     });
     window._h360VozObserver.observe(document.body, { childList: true, subtree: true });
   }
+
+  inicializarLecturaVoz(contenedorObjetivo);
+}
+
+/* =====================================================================
+   LECTURA EN VOZ ALTA / MODO TALKBACK (TEXT-TO-SPEECH EN ESPAÑOL)
+   ===================================================================== */
+
+const _estadoTalkback = {
+  activo: localStorage.getItem("huerto360_talkback") === "1",
+  btn: null,
+  ultimoTexto: "",
+  ultimoTiempo: 0
+};
+
+function hablarTexto(texto, forzar = false) {
+  if ((!_estadoTalkback.activo && !forzar) || !("speechSynthesis" in window)) return;
+  const limpio = String(texto || "")
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!limpio) return;
+
+  const ahora = Date.now();
+  if (!forzar && limpio === _estadoTalkback.ultimoTexto && ahora - _estadoTalkback.ultimoTiempo < 1200) {
+    return;
+  }
+  _estadoTalkback.ultimoTexto = limpio;
+  _estadoTalkback.ultimoTiempo = ahora;
+
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(limpio);
+    u.lang = "es-MX";
+    u.rate = 0.96;
+    u.pitch = 1.0;
+    window.speechSynthesis.speak(u);
+  } catch (_) {}
+}
+
+function inicializarLecturaVoz(contenedorObjetivo = null) {
+  if (document.getElementById("btnToggleTalkbackGlobal")) return;
+
+  const btn = document.createElement("button");
+  btn.id = "btnToggleTalkbackGlobal";
+  btn.type = "button";
+  btn.className = "pill-voz-toggle" + (_estadoTalkback.activo ? " activo" : "");
+  btn.title = "Activa o desactiva la lectura en voz alta de botones, opciones y mensajes";
+
+  const actualizarBtn = () => {
+    btn.classList.toggle("activo", _estadoTalkback.activo);
+    btn.innerHTML = _estadoTalkback.activo
+      ? `<span style="font-size:22px;">🔊</span> <span>Lectura en voz: Activada</span>`
+      : `<span style="font-size:22px;">🔈</span> <span>Lectura en voz: Apagada</span>`;
+  };
+  actualizarBtn();
+
+  btn.addEventListener("click", () => {
+    _estadoTalkback.activo = !_estadoTalkback.activo;
+    localStorage.setItem("huerto360_talkback", _estadoTalkback.activo ? "1" : "0");
+    actualizarBtn();
+    if (_estadoTalkback.activo) {
+      hablarTexto("Lectura en voz activada. Toca cualquier botón, opción o campo para escucharlo.", true);
+    } else if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  });
+
+  const slot = contenedorObjetivo || document.querySelector(".acciones-barra-superior") || document.querySelector(".barra-recorrido-agricola");
+  if (slot) {
+    slot.appendChild(btn);
+  } else {
+    btn.style.cssText = "position:fixed;bottom:82px;left:18px;z-index:9990;";
+    document.body.appendChild(btn);
+  }
+  _estadoTalkback.btn = btn;
+
+  if (!window._h360TalkbackListeners) {
+    window._h360TalkbackListeners = true;
+
+    const extraerDescripcion = el => {
+      if (!el) return "";
+      if (el.id === "btnToggleTalkbackGlobal") return "";
+      const tag = el.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+        const lbl = el.id ? document.querySelector(`label[for="${el.id}"]`) : null;
+        const base = lbl?.innerText || el.getAttribute("aria-label") || el.placeholder || "Campo de texto";
+        const val = tag === "SELECT" ? (el.options[el.selectedIndex]?.text || "") : el.value;
+        return val ? `${base}. Valor actual: ${val}` : base;
+      }
+      return el.getAttribute("aria-label") || el.innerText || "";
+    };
+
+    document.addEventListener("focusin", e => {
+      if (!_estadoTalkback.activo) return;
+      const target = e.target.closest("button, a, input, select, textarea, .opcion-tactil");
+      if (target) hablarTexto(extraerDescripcion(target));
+    });
+
+    document.addEventListener("click", e => {
+      if (!_estadoTalkback.activo) return;
+      const target = e.target.closest("button, a, .opcion-tactil, .chip-filtro");
+      if (target && target.id !== "btnToggleTalkbackGlobal") {
+        hablarTexto(extraerDescripcion(target));
+      }
+    }, true);
+  }
 }
 
 /* =====================================================================
