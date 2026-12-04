@@ -13,7 +13,8 @@ proyecto_richi/
 ├── proyecto_richi v0.0.1/   # Versión inicial: estructura base, paneles por rol y esquema inicial
 ├── proyecto_richi v0.0.2/   # Versión intermedia: rol admin, checklist de contraseñas y SPs iniciales
 ├── proyecto_richi v0.0.3/   # Versión optimizada: SPs maestros, seguridad HTTP y reactividad 360°
-└── proyecto_richi v0.0.4/   # Versión definitiva: Interfaz Asistente Accesible (40-60 años), Trazabilidad, Excepción en Cosecha y Deducción de Stock
+├── proyecto_richi v0.0.4/   # Versión accesible (40-60 años), Trazabilidad, Excepción en Cosecha y Deducción de Stock
+└── proyecto_richi v0.0.5/   # Versión Material 3 Expressive + Apple HIG: Modales, Mapa/GPS, Dictado por Voz y Validaciones Reales
 ```
 
 ---
@@ -68,15 +69,15 @@ proyecto_richi/
 
 ---
 
-## 🛠️ Puesta en Marcha (Versión 0.0.4)
+## 🛠️ Puesta en Marcha (Versión 0.0.5)
 
 ### 1. Requisitos
 * **XAMPP** con módulos **Apache** y **MySQL** activos (puerto 3307 o 3306).
 
 ### 2. Instalación en XAMPP
-Copia el contenido de `proyecto_richi v0.0.4` a la carpeta `htdocs`:
+Copia el contenido de `proyecto_richi v0.0.5` a la carpeta `htdocs`:
 ```powershell
-Copy-Item -Path "proyecto_richi v0.0.4\*" -Destination "C:\xampp\htdocs\proyecto_richi\" -Recurse -Force
+Copy-Item -Path "proyecto_richi v0.0.5\*" -Destination "C:\xampp\htdocs\proyecto_richi\" -Recurse -Force
 ```
 
 ### 3. Base de Datos

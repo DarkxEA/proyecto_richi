@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HUERTO360 | Asistente de Transporte y Entregas</title>
+  <link rel="stylesheet" href="css/asistente-agricola.css">
+</head>
+<body>
+
+  <!-- BARRA SUPERIOR DE TRAZABILIDAD AGRÍCOLA (Ruta del producto) -->
+  <header class="barra-recorrido-agricola">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span style="font-size:32px;">🌻</span>
+      <div>
+        <strong style="font-size:22px; color:var(--verde-oscuro);">HUERTO360</strong>
+        <span style="display:block; font-size:16px; color:var(--texto-secundario);">Módulo de Transporte y Reparto Local</span>
+      </div>
+    </div>
+
+    <div class="acciones-barra-superior" id="accionesHeader">
+      <!-- Indicador de las etapas de transporte y entrega -->
+      <div class="trazabilidad-pasos">
+        <span class="paso-ruta" title="Siembra en huerta">
+          <span>🌱</span> <span>1. Siembra</span>
+        </span>
+        <span class="flecha-ruta">➔</span>
+        <span class="paso-ruta" title="Labores agrícolas">
+          <span>🌿</span> <span>2. Labores</span>
+        </span>
+        <span class="flecha-ruta">➔</span>
+        <span class="paso-ruta" title="Recolección">
+          <span>🌽</span> <span>3. Cosecha</span>
+        </span>
+        <span class="flecha-ruta">➔</span>
+        <span class="paso-ruta" title="Venta y empaque">
+          <span>🛍️</span> <span>4. Tienda</span>
+        </span>
+        <span class="flecha-ruta">➔</span>
+        <span class="paso-ruta activo" title="Llevando el producto al cliente">
+          <span>🚚</span> <span>5. Transporte (Tu trabajo)</span>
+        </span>
+        <span class="flecha-ruta">➔</span>
+        <span class="paso-ruta activo" title="Entrega final al comprador">
+          <span>🏡</span> <span>6. Entrega (Tu trabajo)</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENEDOR TIPO ASISTENTE -->
+  <div class="contenedor-asistente">
+
+    <!-- MENÚ LATERAL ACCESIBLE (BOTONES GRANDES DE AL MENOS 56PX) -->
+    <aside class="menu-lateral-asistente">
+      <div class="marca-asistente">
+        <h2><span>🚚</span> <span>Mi Ruta</span></h2>
+        <small id="user">Conductor y Repartidor</small>
+      </div>
+
+      <nav id="menu" style="display:flex; flex-direction:column; gap:10px;">
+        <!-- Se llena con botones de 56px -->
+      </nav>
+
+      <div style="margin-top:20px; padding:16px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px; font-size:15px; color:#1e40af;">
+        <strong style="display:block; margin-bottom:4px; font-size:16px;">📦 Consejo de entrega:</strong>
+        Revisa la dirección y las notas del cliente antes de salir para optimizar tu viaje.
+      </div>
+    </aside>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="contenido-principal-asistente">
+      <div id="message" role="status" aria-live="polite"></div>
+      <div id="content"></div>
+    </main>
+
+  </div>
+
+  <script src="js/huerto360-api.js"></script>
+  <script>
+    const api = (accion, datos) => apiLlamar("api/transportista.php", accion, datos);
+
+    const today = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+
+    let db = { deliveries: [], incidents: [] };
+    let page = "Resumen";
+    let filter = "";
+
+    const $ = id => document.getElementById(id);
+
+    const esc = value =>
+      String(value ?? "").replace(/[&<>"']/g, ch => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[ch]);
+
+    const fmtDate = value => {
+      if (!value) return "—";
+      return new Date(value + "T12:00:00").toLocaleDateString("es-MX", {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+      });
+    };
+
+    const fmtTime = value =>
+      value
+        ? new Date(value).toLocaleString("es-MX", {
+            day: "numeric",
+            month: "short",
+            hour: "2-digit",
+            minute: "2-digit"
+          })
+        : "—";
+
+    const notify = (text, tipo = "info") => {
+      const msgBox = $("message");
+      if (!text) {
+        msgBox.innerHTML = "";
+        return;
+      }
+      const clases = {
+        exito: "alerta-exito",
+        error: "alerta-error",
+        info: "aviso-asistente"
+      };
+      const clase = clases[tipo] || "aviso-asistente";
+      const icono = tipo === "exito" ? "✅" : (tipo === "error" ? "❌" : "ℹ️");
+      msgBox.innerHTML = `
+        <div class="${clase}" style="margin-bottom:20px; font-size:18px;">
+          <span style="font-size:26px;">${icono}</span>
+          <div>${text}</div>
+        </div>
+      `;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    async function guardar(accion, datos, mensaje = "", tipo = "exito", botonEl = null) {
+      return await conCargandoBoton(botonEl, "Actualizando...", async () => {
+        try {
+          db = (await api(accion, datos)).datos;
+          render();
+          if (mensaje) notify(mensaje, tipo);
+          return true;
+        } catch (error) {
+          notify(error.message, "error");
+          return false;
+        }
+      });
+    }
+
+    const matches = item =>
+      `${item.client} ${item.address} ${item.crop}`
+        .toLocaleLowerCase()
+        .includes(filter.toLocaleLowerCase());
+
+    function deliveryCard(item) {
+      const isDelivered = item.status === "Entregada";
+      const isRoute = item.status === "En ruta";
+      const isFail = item.status === "No entregada";
+
+      const estadoClase = isDelivered
+        ? "background:#dcfce7; color:#166534; border:1px solid #86efac;"
+        : (isRoute
+          ? "background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc;"
+          : (isFail
+            ? "background:#fee2e2; color:#991b1b; border:1px solid #fca5a5;"
+            : "background:#fef3c7; color:#92400e; border:1px solid #fcd34d;"));
+
+      const estadoTexto = isDelivered
+        ? "✅ Entregada"
+        : (isRoute ? "🚚 En ruta" : (isFail ? "❌ No entregada" : "⏳ Pendiente"));
+
+      return `
+        <article style="padding:20px; border:2px solid #e2e8f0; border-radius:14px; margin-bottom:16px; background:white;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+            <strong style="font-size:22px; color:var(--texto-principal);">
+              📦 Pedido #${item.id} · ${esc(item.client)}
+            </strong>
+
+            <span style="padding:6px 16px; border-radius:24px; font-size:17px; font-weight:800; ${estadoClase}">
+              ${estadoTexto}
+            </span>
+          </div>
+
+          <div style="background:#f8fafc; padding:14px; border-radius:10px; margin-bottom:14px; font-size:18px;">
+            <div style="margin-bottom:6px;">
+              📍 <strong>Dirección de entrega:</strong> ${esc(item.address)}
+            </div>
+            <div style="margin-bottom:6px;">
+              🥦 <strong>Carga:</strong> ${esc(item.crop)} · <span style="font-weight:bold; color:var(--verde-oscuro);">${item.amount} kg</span>
+            </div>
+            <div>
+              📅 <strong>Fecha programada:</strong> ${fmtDate(item.date)}
+            </div>
+          </div>
+
+          ${item.note ? `
+            <div class="aviso-asistente" style="margin-bottom:14px; font-size:16px; background:#fffbeb; border-color:#fcd34d; color:#92400e;">
+              <span>⚠️</span>
+              <div><strong>Motivo / Nota:</strong> ${esc(item.note)}</div>
+            </div>
+          ` : ""}
+
+          ${item.deliveredAt ? `
+            <p style="font-size:16px; color:var(--texto-secundario); margin:0 0 12px 0;">
+              🕒 <strong>Última actualización:</strong> ${fmtTime(item.deliveredAt)}
+            </p>
+          ` : ""}
+
+          <!-- BOTONES GRANDES DE ACCIÓN (MÍNIMO 56PX) -->
+          <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:12px;">
+            ${item.status === "Pendiente" ? `
+              <button
+                class="btn btn-principal"
+                data-action="start"
+                data-id="${item.id}"
+                style="min-height:56px; font-size:18px; font-weight:800; padding:0 22px;"
+              >
+                <span>🚚</span> <span>Iniciar ruta de reparto</span>
+              </button>
+            ` : ""}
+
+            ${item.status === "En ruta" ? `
+              <button
+                class="btn btn-principal"
+                data-action="deliver"
+                data-id="${item.id}"
+                style="min-height:56px; font-size:18px; font-weight:800; padding:0 22px;"
+              >
+                <span>✅</span> <span>Confirmar entrega exitosa</span>
+              </button>
+
+              <button
+                class="btn btn-peligro"
+                data-action="fail"
+                data-id="${item.id}"
+                style="min-height:56px; font-size:18px; font-weight:bold; padding:0 20px;"
+              >
+                <span>❌</span> <span>No se pudo entregar</span>
+              </button>
+            ` : ""}
+
+            <button
+              class="btn btn-secundario"
+              data-action="map"
+              data-id="${item.id}"
+              style="min-height:56px; font-size:18px; font-weight:bold; padding:0 20px;"
+            >
+              <span>🗺️</span> <span>Abrir mapa de ubicación</span>
+            </button>
+          </div>
+        </article>
+      `;
+    }
+
+    function render() {
+      const pages = [
+        { id: "Resumen", label: "Resumen de ruta", icono: "🏠" },
+        { id: "Mis entregas", label: "Mis entregas del día", icono: "🚚" },
+        { id: "Incidencias", label: "Reportar problema", icono: "⚠️" },
+        { id: "Historial", label: "Historial entregado", icono: "📖" }
+      ];
+
+      $("menu").innerHTML = pages.map(p => `
+        <button
+          class="boton-menu-asistente ${p.id === page ? "activo" : ""}"
+          data-page="${p.id}"
+          style="min-height:56px; font-size:18px;"
+        >
+          <span style="font-size:24px;">${p.icono}</span>
+          <span style="flex:1;">${p.label}</span>
+        </button>
+      `).join("");
+
+      const pending = db.deliveries.filter(x => x.status === "Pendiente").length;
+      const route = db.deliveries.filter(x => x.status === "En ruta").length;
+      const done = db.deliveries.filter(x => x.status === "Entregada").length;
+
+      let html = "";
+
+      if (page === "Resumen") {
+        html = `
+          <div class="tarjeta-asistente" style="margin-bottom:20px;">
+            <h1 style="font-size:28px; margin:0 0 8px 0; color:var(--texto-principal);">
+              🚚 Plan de reparto para hoy, ${fmtDate(today())}
+            </h1>
+            <p style="font-size:18px; color:var(--texto-secundario); margin:0;">
+              Lleva los productos frescos desde las parcelas y almacén hasta la puerta de los clientes.
+            </p>
+          </div>
+
+          <!-- TARJETAS DE NÚMEROS RESUMEN -->
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:18px; margin-bottom:24px;">
+            <div class="tarjeta-asistente" style="text-align:center; padding:20px;">
+              <span style="font-size:16px; color:var(--texto-secundario); display:block;">Entregas asignadas</span>
+              <strong style="font-size:36px; color:var(--texto-principal);">${db.deliveries.length}</strong>
+            </div>
+
+            <div class="tarjeta-asistente" style="text-align:center; padding:20px;">
+              <span style="font-size:16px; color:var(--texto-secundario); display:block;">Por salir a ruta</span>
+              <strong style="font-size:36px; color:#d97706;">${pending}</strong>
+            </div>
+
+            <div class="tarjeta-asistente" style="text-align:center; padding:20px;">
+              <span style="font-size:16px; color:var(--texto-secundario); display:block;">Actualmente en viaje</span>
+              <strong style="font-size:36px; color:#0284c7;">${route}</strong>
+            </div>
+
+            <div class="tarjeta-asistente" style="text-align:center; padding:20px;">
+              <span style="font-size:16px; color:var(--texto-secundario); display:block;">Entregadas con éxito</span>
+              <strong style="font-size:36px; color:#15803d;">${done}</strong>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap:24px;">
+            <!-- PRÓXIMAS ENTREGAS -->
+            <section class="tarjeta-asistente">
+              <h2 style="font-size:24px; margin:0 0 16px 0; display:flex; align-items:center; gap:8px;">
+                <span>📦</span> <span>Próximas entregas en tu lista</span>
+              </h2>
+
+              ${
+                db.deliveries
+                  .filter(x => x.status === "Pendiente" || x.status === "En ruta")
+                  .slice(0, 3)
+                  .map(deliveryCard)
+                  .join("") ||
+                `
+                  <div style="text-align:center; padding:30px; background:#f8fafc; border-radius:12px;">
+                    <span style="font-size:48px;">🏡</span>
+                    <h3 style="font-size:20px; margin:10px 0 4px 0;">No tienes entregas pendientes</h3>
+                    <p style="font-size:16px; color:var(--texto-secundario); margin:0;">
+                      Has completado todos los repartos asignados por ahora.
+                    </p>
+                  </div>
+                `
+              }
+            </section>
+
+            <!-- RESUMEN DE CARGA EN VEHÍCULO -->
+            <section class="tarjeta-asistente">
+              <h2 style="font-size:24px; margin:0 0 16px 0; display:flex; align-items:center; gap:8px;">
+                <span>⚖️</span> <span>Carga en camioneta / vehículo</span>
+              </h2>
+
+              <div style="background:#f8fafc; padding:20px; border-radius:12px; margin-bottom:18px;">
+                <span style="font-size:16px; color:var(--texto-secundario); display:block;">Peso total por entregar:</span>
+                <strong style="font-size:32px; color:var(--verde-oscuro);">
+                  ${db.deliveries
+                    .filter(x => x.status === "Pendiente" || x.status === "En ruta")
+                    .reduce((sum, x) => sum + (Number(x.amount) || 0), 0).toFixed(1)} kg
+                </strong>
+              </div>
+
+              <div style="background:#f8fafc; padding:20px; border-radius:12px; margin-bottom:20px;">
+                <span style="font-size:16px; color:var(--texto-secundario); display:block;">Incidencias reportadas:</span>
+                <strong style="font-size:32px; color:#dc2626;">
+                  ${db.incidents.length}
+                </strong>
+              </div>
+
+              <button
+                class="btn btn-principal"
+                data-action="goDeliveries"
+                style="width:100%; min-height:56px; font-size:19px; font-weight:bold;"
+              >
+                <span>🚚</span> <span>Ver la lista completa de entregas</span>
+              </button>
+            </section>
+          </div>
+        `;
+      }
+
+      if (page === "Mis entregas") {
+        html = `
+          <div class="tarjeta-asistente" style="margin-bottom:20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+              <div>
+                <h1 style="font-size:28px; margin:0 0 6px 0; color:var(--texto-principal);">
+                  🚚 Entregas asignadas a tu ruta
+                </h1>
+                <p style="font-size:18px; color:var(--texto-secundario); margin:0;">
+                  Inicia la ruta y marca cada entrega al llegar con el cliente.
+                </p>
+              </div>
+
+              <div style="flex:1; min-width:280px; max-width:400px;">
+                <label for="search" style="display:block; font-size:16px; font-weight:bold; margin-bottom:6px;">
+                  🔍 Buscar cliente o producto:
+                </label>
+                <input
+                  id="search"
+                  class="entrada-campo"
+                  placeholder="Escribe nombre o dirección..."
+                  value="${esc(filter)}"
+                  aria-label="Buscar entregas"
+                  style="min-height:56px; font-size:18px;"
+                >
+              </div>
+            </div>
+          </div>
+
+          <div id="deliveryList">
+            ${
+              db.deliveries
+                .filter(matches)
+                .filter(x => x.status !== "Entregada" && x.status !== "No entregada")
+                .map(deliveryCard)
+                .join("") ||
+              `
+                <div class="tarjeta-asistente" style="text-align:center; padding:40px;">
+                  <span style="font-size:48px;">📦</span>
+                  <h3 style="font-size:22px; margin:12px 0 6px 0;">No hay entregas pendientes en la lista</h3>
+                  <p style="font-size:18px; color:var(--texto-secundario); margin:0;">
+                    Todas las entregas han sido completadas o no coinciden con la búsqueda.
+                  </p>
+                </div>
+              `
+            }
+          </div>
+        `;
+      }
+
+      if (page === "Incidencias") {
+        html = `
+          <div class="tarjeta-asistente" style="margin-bottom:20px;">
+            <h1 style="font-size:28px; margin:0 0 8px 0; color:var(--texto-principal);">
+              ⚠️ Reportar problema o contratiempo en ruta
+            </h1>
+            <p style="font-size:18px; color:var(--texto-secundario); margin:0;">
+              Si el vehículo falló, la dirección no se encuentra o hay retrasos en el camino, regístralo aquí.
+            </p>
+          </div>
+
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap:24px;">
+
+            <!-- FORMULARIO DE REPORTE -->
+            <section class="tarjeta-asistente">
+              <h2 style="font-size:24px; margin:0 0 16px 0; display:flex; align-items:center; gap:8px;">
+                <span>📢</span> <span>Nuevo reporte de transporte</span>
+              </h2>
+
+              <form id="incidentForm" style="display:flex; flex-direction:column; gap:16px;">
+                <div>
+                  <label for="order" class="etiqueta-campo">1. ¿Con cuál pedido ocurrió el problema?:</label>
+                  <select id="order" name="order" class="entrada-campo" required style="min-height:56px; font-size:18px;">
+                    ${db.deliveries.map(x => `
+                      <option value="${x.id}">
+                        Pedido #${x.id} · ${esc(x.client)} (${esc(x.crop)})
+                      </option>
+                    `).join("")}
+                  </select>
+                </div>
+
+                <div>
+                  <label for="type" class="etiqueta-campo">2. Tipo de contratiempo:</label>
+                  <select id="type" name="type" class="entrada-campo" style="min-height:56px; font-size:18px;">
+                    <option value="Retraso por tráfico">⏳ Retraso por tráfico o carretera cerrada</option>
+                    <option value="Falla mecánica">🛠️ Problema con el vehículo o llanta ponchada</option>
+                    <option value="Dirección incorrecta">📍 Dirección no encontrada o cliente ausente</option>
+                    <option value="Producto dañado">📦 Producto golpeado o empaque roto</option>
+                    <option value="Otro">⚠️ Otro asunto importante</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="details" class="etiqueta-campo">3. Explica detalladamente lo que sucedió:</label>
+                  <textarea
+                    id="details"
+                    name="details"
+                    class="entrada-campo"
+                    required
+                    maxlength="400"
+                    placeholder="Ejemplo: La calle Hidalgo está en obras y no hay paso para vehículos. Se intentará entrega por vía alterna."
+                    style="min-height:110px; font-size:18px;"
+                  ></textarea>
+                </div>
+
+                <button
+                  type="submit"
+                  class="btn btn-peligro"
+                  style="min-height:64px; font-size:22px; font-weight:800; margin-top:8px;"
+                >
+                  <span>📢</span> <span>Enviar reporte de incidencia</span>
+                </button>
+              </form>
+            </section>
+
+            <!-- LISTA DE INCIDENCIAS -->
+            <section class="tarjeta-asistente">
+              <h2 style="font-size:24px; margin:0 0 16px 0; display:flex; align-items:center; gap:8px;">
+                <span>📋</span> <span>Incidencias registradas</span>
+              </h2>
+
+              ${
+                [...db.incidents].reverse().map(x => `
+                  <div style="padding:16px; border:2px solid #e2e8f0; border-radius:12px; margin-bottom:12px; background:white;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                      <strong style="font-size:20px; color:#991b1b;">
+                        ⚠️ Pedido #${x.order} · ${esc(x.type)}
+                      </strong>
+                      <span style="font-size:15px; color:var(--texto-secundario);">
+                        🕒 ${fmtTime(x.createdAt)}
+                      </span>
+                    </div>
+                    <p style="font-size:18px; margin:6px 0; color:var(--texto-principal);">
+                      ${esc(x.details)}
+                    </p>
+                  </div>
+                `).join("") ||
+                `
+                  <div style="text-align:center; padding:30px; background:#f8fafc; border-radius:12px;">
+                    <span style="font-size:48px;">✅</span>
+                    <h3 style="font-size:20px; margin:10px 0 4px 0;">No hay incidencias reportadas</h3>
+                    <p style="font-size:16px; color:var(--texto-secundario); margin:0;">
+                      Las entregas marchan sin problemas.
+                    </p>
+                  </div>
+                `
+              }
+            </section>
+
+          </div>
+        `;
+      }
+
+      if (page === "Historial") {
+        html = `
+          <div class="tarjeta-asistente" style="margin-bottom:20px;">
+            <h1 style="font-size:28px; margin:0 0 8px 0; color:var(--texto-principal);">
+              📖 Historial de entregas finalizadas
+            </h1>
+            <p style="font-size:18px; color:var(--texto-secundario); margin:0;">
+              Consulta los pedidos que ya fueron entregados o marcados como no entregados.
+            </p>
+          </div>
+
+          <div class="tarjeta-asistente">
+            ${
+              db.deliveries
+                .filter(x => x.status === "Entregada" || x.status === "No entregada")
+                .map(deliveryCard)
+                .join("") ||
+              `
+                <div style="text-align:center; padding:40px; background:#f8fafc; border-radius:12px;">
+                  <span style="font-size:48px;">📦</span>
+                  <h3 style="font-size:20px; margin:10px 0 4px 0;">Aún no hay entregas finalizadas en el historial</h3>
+                </div>
+              `
+            }
+          </div>
+        `;
+      }
+
+      $("content").innerHTML = html;
+    }
+
+    document.addEventListener("click", async event => {
+      const button = event.target.closest("[data-page],[data-action]");
+      if (!button) return;
+
+      if (button.dataset.page) {
+        page = button.dataset.page;
+        filter = "";
+        notify("");
+        render();
+        return;
+      }
+
+      const action = button.dataset.action;
+
+      if (action === "goDeliveries") {
+        page = "Mis entregas";
+        notify("");
+        render();
+        return;
+      }
+
+      const item = db.deliveries.find(x => x.id === Number(button.dataset.id));
+      if (!item) return;
+
+      if (action === "map") {
+        const matchGps = item.address.match(/GPS:\s*(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
+        const queryDestino = matchGps ? `${matchGps[1]},${matchGps[2]}` : item.address;
+        window.open(
+          "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(queryDestino),
+          "_blank",
+          "noopener,noreferrer"
+        );
+        return;
+      }
+
+      if (action === "start" && item.status === "Pendiente") {
+        guardar("iniciar", { id: item.id }, `🚚 Pedido #${item.id} puesto en ruta. ¡Buen viaje!`, "info", button);
+      }
+
+      if (action === "deliver" && item.status === "En ruta") {
+        const confirmar = await mostrarConfirmacion({
+          icono: "✅",
+          titulo: `¿Confirmar entrega del pedido #${item.id}?`,
+          mensaje: `¿Ya entregaste los ${item.amount} kg de ${item.crop} a ${item.client}?`,
+          textoConfirmar: "Sí, entrega confirmada",
+          textoCancelar: "Aún no",
+          variante: "verde"
+        });
+        if (!confirmar) return;
+        guardar("entregar", { id: item.id }, `🎉 ¡Pedido #${item.id} entregado con éxito al cliente!`, "exito", button);
+      }
+
+      if (action === "fail" && item.status === "En ruta") {
+        const note = await mostrarEntradaModal({
+          icono: "⚠️",
+          titulo: `Entrega fallida · Pedido #${item.id}`,
+          mensaje: "Escribe o dicta brevemente por qué no se pudo entregar este pedido:",
+          placeholder: "Ejemplo: Cliente no estaba en casa o dirección cerrada.",
+          tipo: "textarea",
+          textoConfirmar: "Guardar motivo"
+        });
+        if (note === null) return;
+
+        guardar("fallar", { id: item.id, note: note.trim() }, `⚠️ Pedido #${item.id} marcado como no entregado.`, "info", button);
+      }
+    });
+
+    document.addEventListener("input", event => {
+      if (event.target.id !== "search") return;
+      filter = event.target.value;
+      $("deliveryList").innerHTML =
+        db.deliveries
+          .filter(matches)
+          .filter(x => x.status !== "Entregada" && x.status !== "No entregada")
+          .map(deliveryCard)
+          .join("") ||
+        `
+          <div class="tarjeta-asistente" style="text-align:center; padding:30px;">
+            <p style="font-size:18px; color:var(--texto-secundario); margin:0;">
+              No hay entregas que coincidan con la búsqueda.
+            </p>
+          </div>
+        `;
+    });
+
+    document.addEventListener("submit", event => {
+      if (event.target.id !== "incidentForm") return;
+      event.preventDefault();
+      const values = Object.fromEntries(new FormData(event.target));
+      if (!values.details.trim()) {
+        notify("Por favor escribe la descripción de lo sucedido.", "error");
+        return;
+      }
+
+      guardar("incidencia", {
+        order: Number(values.order),
+        type: values.type,
+        details: values.details.trim()
+      }, `📢 Incidencia para el pedido #${values.order} guardada y reportada.`, "exito");
+    });
+
+    agregarBotonSalir();
+    inicializarDictadoVoz($("accionesHeader"));
+
+    (async () => {
+      $("content").innerHTML = renderSkeletonTarjetas(3);
+      try {
+        db = (await api("cargar")).datos;
+      } catch (error) {
+        notify(error.message, "error");
+      }
+
+      render();
+
+      iniciarSincronizacion(async () => {
+        try {
+          db = (await api("cargar")).datos;
+          render();
+        } catch (_) {}
+      }, 25000);
+    })();
+  </script>
+</body>
+</html>

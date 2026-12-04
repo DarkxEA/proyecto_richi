@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HUERTO360 | Asistente del Agricultor</title>
+  <link rel="stylesheet" href="css/asistente-agricola.css">
+</head>
+<body>
+
+  <!-- BARRA SUPERIOR DE TRAZABILIDAD AGRÍCOLA (Desde la siembra hasta la entrega) -->
+  <header class="barra-recorrido-agricola">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span style="font-size:32px;">🌻</span>
+      <div>
+        <strong style="font-size:22px; color:var(--verde-oscuro);">HUERTO360</strong>
+        <span style="display:block; font-size:16px; color:var(--texto-secundario);">Panel del Agricultor y Productor</span>
+      </div>
+    </div>
+
+    <div class="acciones-barra-superior" id="accionesHeader">
+      <div class="trazabilidad-pasos">
+        <span class="paso-ruta activo" title="Etapa actual de este módulo">
+          <span>🌱</span> <span>1. Siembra</span>
+        </span>
+        <span class="flecha-ruta">➔</span>
+        <span class="paso-ruta activo" title="Etapa de labores en campo">
+          <span>🌿</span> <span>2. Labores</span>
+        </span>
+        <span class="flecha-ruta">➔</span>
+        <span class="paso-ruta activo" title="Etapa de recolección de cosecha">
+          <span>🌽</span> <span>3. Cosecha</span>
+        </span>
+        <span class="flecha-ruta">➔</span>
+        <span class="paso-ruta" title="Disponible para compra">
+          <span>🛍️</span> <span>4. Tienda</span>
+        </span>
+        <span class="flecha-ruta">➔</span>
+        <span class="paso-ruta" title="En camino con el transportista">
+          <span>🚚</span> <span>5. Transporte</span>
+        </span>
+        <span class="flecha-ruta">➔</span>
+        <span class="paso-ruta" title="Entregado al comprador final">
+          <span>🏡</span> <span>6. Entrega</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENEDOR TIPO ASISTENTE AGRÍCOLA -->
+  <div class="contenedor-asistente">
+
+    <!-- MENÚ LATERAL ACCESIBLE (BOTONES GRANDES DE AL MENOS 56PX) -->
+    <aside class="menu-lateral-asistente">
+      <div class="marca-asistente">
+        <h2><span>🚜</span> <span>Mi Campo</span></h2>
+        <small id="user">Conectado como: Agricultor</small>
+      </div>
+
+      <nav id="menu" style="display:flex; flex-direction:column; gap:8px;">
+        <!-- Se llena dinámicamente con botones grandes de 56px -->
+      </nav>
+    </aside>
+
+    <!-- ÁREA PRINCIPAL DE TRABAJO -->
+    <main class="contenido-principal-asistente">
+      <div id="message" role="status" aria-live="polite"></div>
+      <div id="content"></div>
+    </main>
+
+  </div>
+
+  <script src="js/huerto360-api.js"></script>
+  <script>
+    const api = (accion, datos) => apiLlamar("api/agricultor.php", accion, datos);
+
+    const today = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+
+    let db = { plots: [], tasks: [], harvests: [] };
+    let page = "Resumen";
+    let editing = null;
+    let cargandoInicial = true;
+
+    const $ = id => document.getElementById(id);
+
+    const esc = value =>
+      String(value ?? "").replace(/[&<>"']/g, ch => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[ch]);
+
+    const fmt = date => {
+      if (!date) return "—";
+      return new Date(date + "T12:00:00").toLocaleDateString("es-MX", {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+      });
+    };
+
+    const num = value =>
+      Number(value || 0).toLocaleString("es-MX", { maximumFractionDigits: 2 });
+
+    const plot = id => db.plots.find(item => item.id === String(id));
+
+    const notify = (text, tipo = "info") => {
+      const msgDiv = $("message");
+      if (!text) {
+        msgDiv.innerHTML = "";
+        return;
+      }
+      const clases = {
+        exito: "alerta-asistente alerta-exito",
+        error: "alerta-asistente alerta-bloqueo",
+        aviso: "alerta-asistente alerta-aviso",
+        info: "alerta-asistente alerta-info"
+      };
+      const iconos = {
+        exito: "✅",
+        error: "🚫",
+        aviso: "⚠️",
+        info: "ℹ️"
+      };
+      msgDiv.innerHTML = `
+        <div class="${clases[tipo] || clases.info}">
+          <div class="icono-alerta">${iconos[tipo] || "ℹ️"}</div>
+          <div>${text}</div>
+        </div>
+      `;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    async function guardar(accion, datos, messageSuccess, botonEl = null) {
+      return await conCargandoBoton(botonEl, "Guardando...", async () => {
+        try {
+          db = (await api(accion, datos)).datos;
+          render();
+          if (messageSuccess) notify(messageSuccess, "exito");
+          return true;
+        } catch (error) {
+          notify(error.message, "error");
+          return false;
+        }
+      });
+    }
+
+    // Opciones del selector de parcelas con indicación clara de la etapa actual
+    function plotOptions(selectedId) {
+      if (!db.plots.length) {
+        return `<option value="">⚠️ No tienes parcelas registradas aún</option>`;
+      }
+      return db.plots.map(item => {
+        const esCosecha = item.stage === "Cosecha";
+        const iconoEtapa = esCosecha ? "✅" : "⏳";
+        return `
+          <option value="${item.id}" ${String(item.id) === String(selectedId) ? "selected" : ""}>
+            ${esc(item.name)} · Cultivo: ${esc(item.crop)} (Etapa: ${esc(item.stage)} ${iconoEtapa})
+          </option>
+        `;
+      }).join("");
+    }
+
+    // Comprobación interactiva en pantalla de la etapa de cosecha
+    function actualizarAvisoEtapaCosecha() {
+      const selectPlot = $("harvestPlot");
+      if (!selectPlot) return;
+      const plotId = selectPlot.value;
+      const p = plot(plotId);
+      const contenedorAviso = $("avisoEtapaContainer");
+      const btnGuardar = $("btnGuardarCosecha");
+
+      if (!p) {
+        if (contenedorAviso) contenedorAviso.innerHTML = "";
+        if (btnGuardar) btnGuardar.disabled = true;
+        return;
+      }
+
+      if (p.stage !== "Cosecha") {
+        if (contenedorAviso) {
+          contenedorAviso.innerHTML = `
+            <div class="alerta-asistente alerta-bloqueo">
+              <div class="icono-alerta">🚫</div>
+              <div>
+                <div class="titulo-alerta">Esta parcela aún no está lista para cosechar</div>
+                <p>
+                  La parcela <strong>${esc(p.name)} (${esc(p.crop)})</strong> se encuentra en etapa de <strong>"${esc(p.stage)}"</strong>.<br>
+                  Por regla agrícola y calidad del producto, <strong>solo se puede cosechar cuando esté en etapa de "Cosecha"</strong>.
+                </p>
+                <p style="margin-top: 10px; font-weight: 700;">
+                  👉 Si tu cultivo ya maduró y está listo, ve a la pestaña <strong>"🌱 Mis parcelas"</strong>, edita esta parcela y cambia su etapa a <strong>"Cosecha"</strong>.
+                </p>
+              </div>
+            </div>
+          `;
+        }
+        if (btnGuardar) {
+          btnGuardar.disabled = true;
+          btnGuardar.innerHTML = `<span>🚫</span> <span>No se puede cosechar en etapa "${esc(p.stage)}"</span>`;
+          btnGuardar.classList.remove("verde");
+          btnGuardar.classList.add("secundario");
+        }
+      } else {
+        if (contenedorAviso) {
+          contenedorAviso.innerHTML = `
+            <div class="alerta-asistente alerta-exito">
+              <div class="icono-alerta">✅</div>
+              <div>
+                <div class="titulo-alerta">¡Cultivo listo para cosecha!</div>
+                <p>
+                  La parcela <strong>${esc(p.name)} (${esc(p.crop)})</strong> está en etapa de <strong>Cosecha</strong>.<br>
+                  Los kilogramos que registres aquí se sumarán automáticamente a la tienda de clientes.
+                </p>
+              </div>
+            </div>
+          `;
+        }
+        if (btnGuardar) {
+          btnGuardar.disabled = false;
+          btnGuardar.innerHTML = `<span>🌽</span> <span>Guardar cosecha y enviar al catálogo</span>`;
+          btnGuardar.classList.remove("secundario");
+          btnGuardar.classList.add("verde");
+        }
+      }
+    }
+
+    function render() {
+      const pages = [
+        { name: "Resumen", icon: "📊", text: "Resumen de mi huerto" },
+        { name: "Mis parcelas", icon: "🌱", text: "Mis parcelas de siembra" },
+        { name: "Actividades", icon: "☑️", text: "Labores y tareas" },
+        { name: "Cosechas", icon: "🌽", text: "Registrar cosechas" },
+        { name: "Reportes", icon: "📋", text: "Reportes de producción" }
+      ];
+
+      $("menu").innerHTML = pages.map(item => `
+        <button
+          class="btn-nav-asistente ${item.name === page ? "activo" : ""}"
+          data-page="${item.name}"
+        >
+          <span class="icono-nav">${item.icon}</span>
+          <span>${item.text}</span>
+        </button>
+      `).join("");
+
+      let html = "";
+      const totalKg = db.harvests.reduce((sum, h) => sum + Number(h.kg || 0), 0);
+      const totalParcelas = db.plots.length;
+      const tareasPendientes = db.tasks.filter(t => !t.done).length;
+
+      // -------------------------------------------------------------
+      // VISTA: RESUMEN GENERAL (ASISTENTE)
+      // -------------------------------------------------------------
+      if (page === "Resumen") {
+        html = `
+          <div class="encabezado-vista">
+            <h1><span>👋</span> <span>¡Bienvenido a tu Asistente de Campo!</span></h1>
+            <p>Aquí tienes el estado actual de tus parcelas, cultivos y cosechas en un solo vistazo.</p>
+          </div>
+
+          <div class="cuadricula-tres" style="margin-bottom: 28px;">
+            <div class="tarjeta-asistente" style="text-align:center;">
+              <span style="font-size:48px;">🌱</span>
+              <h3 style="justify-content:center; margin-top:8px;">Parcelas activas</h3>
+              <p style="font-size:36px; font-weight:800; color:var(--verde-agricola);">${totalParcelas}</p>
+              <button class="btn-asistente secundario btn-bloque" style="margin-top:14px;" data-page="Mis parcelas">
+                <span>🌱</span> <span>Ver mis parcelas</span>
+              </button>
+            </div>
+
+            <div class="tarjeta-asistente" style="text-align:center;">
+              <span style="font-size:48px;">🌽</span>
+              <h3 style="justify-content:center; margin-top:8px;">Cosecha acumulada</h3>
+              <p style="font-size:36px; font-weight:800; color:var(--verde-agricola);">${num(totalKg)} kg</p>
+              <button class="btn-asistente verde btn-bloque" style="margin-top:14px;" data-page="Cosechas">
+                <span>🌽</span> <span>Ir a cosechar</span>
+              </button>
+            </div>
+
+            <div class="tarjeta-asistente" style="text-align:center;">
+              <span style="font-size:48px;">☑️</span>
+              <h3 style="justify-content:center; margin-top:8px;">Labores pendientes</h3>
+              <p style="font-size:36px; font-weight:800; color:${tareasPendientes > 0 ? "var(--ambar-aviso)" : "var(--verde-agricola)"};">
+                ${tareasPendientes}
+              </p>
+              <button class="btn-asistente secundario btn-bloque" style="margin-top:14px;" data-page="Actividades">
+                <span>☑️</span> <span>Ver labores</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="tarjeta-asistente">
+            <h2><span>🚜</span> <span>Recorrido de tu producción: De la siembra a la venta</span></h2>
+            <p style="margin-bottom: 16px;">
+              Este sistema te acompaña en cada paso. Cuando siembras una parcela, la cuidas mediante labores programadas, y una vez que alcanza la etapa de <strong>Cosecha</strong>, al registrar los kilos cosechados se publican automáticamente en la tienda para que los clientes puedan comprarlos.
+            </p>
+            <div style="display:flex; gap:16px; flex-wrap:wrap;">
+              <button class="btn-asistente verde" data-page="Cosechas">
+                <span>🌽</span> <span>Registrar nueva cosecha</span>
+              </button>
+              <button class="btn-asistente secundario" data-page="Mis parcelas">
+                <span>🌱</span> <span>Registrar nueva parcela</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      // -------------------------------------------------------------
+      // VISTA: MIS PARCELAS
+      // -------------------------------------------------------------
+      if (page === "Mis parcelas") {
+        const itemEdit = editing ? plot(editing) : null;
+        html = `
+          <div class="encabezado-vista">
+            <h1><span>🌱</span> <span>Mis Parcelas de Siembra</span></h1>
+            <p>Registra y actualiza tus terrenos de siembra y cambia su etapa conforme madura el cultivo.</p>
+          </div>
+
+          <div class="cuadricula-dos">
+            <section class="tarjeta-asistente">
+              <h2><span>${itemEdit ? "✏️" : "➕"}</span> <span>${itemEdit ? "Modificar parcela" : "Registrar nueva parcela"}</span></h2>
+
+              <form id="plotForm">
+                <div class="grupo-campo">
+                  <label class="etiqueta-grande" for="plotName">
+                    <span class="icono-campo">🏷️</span> Nombre de la parcela:
+                  </label>
+                  <input
+                    id="plotName"
+                    name="name"
+                    class="entrada-grande"
+                    placeholder="Ejemplo: Milpa del Pozo, Parcela Norte"
+                    value="${esc(itemEdit?.name)}"
+                    required
+                  >
+                </div>
+
+                <div class="grupo-campo">
+                  <label class="etiqueta-grande" for="plotCrop">
+                    <span class="icono-campo">🌾</span> Cultivo sembrado:
+                  </label>
+                  <input
+                    id="plotCrop"
+                    name="crop"
+                    class="entrada-grande"
+                    placeholder="Ejemplo: Maíz, Tomate, Frijol, Lechuga"
+                    value="${esc(itemEdit?.crop)}"
+                    required
+                  >
+                </div>
+
+                <div class="grupo-campo">
+                  <label class="etiqueta-grande" for="plotArea">
+                    <span class="icono-campo">📐</span> Superficie del terreno (metros cuadrados - m²):
+                  </label>
+                  <input
+                    id="plotArea"
+                    name="area"
+                    type="number"
+                    step="0.01"
+                    min="1"
+                    class="entrada-grande"
+                    placeholder="Ejemplo: 500"
+                    value="${esc(itemEdit?.area)}"
+                    required
+                  >
+                </div>
+
+                <div class="grupo-campo">
+                  <label class="etiqueta-grande" for="plotSowing">
+                    <span class="icono-campo">📅</span> Fecha en que se sembró:
+                  </label>
+                  <input
+                    id="plotSowing"
+                    name="sowing"
+                    type="date"
+                    max="${today()}"
+                    class="entrada-grande"
+                    value="${esc(itemEdit?.sowing || today())}"
+                    required
+                  >
+                </div>
+
+                <div class="grupo-campo">
+                  <label class="etiqueta-grande" for="plotStage">
+                    <span class="icono-campo">🌱</span> Etapa actual del cultivo:
+                  </label>
+                  <select id="plotStage" name="stage" class="selector-grande" required>
+                    ${["Siembra", "Crecimiento", "Floración", "Cosecha", "Finalizado"].map(st => `
+                      <option value="${st}" ${itemEdit?.stage === st ? "selected" : ""}>
+                        ${st === "Cosecha" ? "🌽 " : "🌱 "} Etapa: ${st} ${st === "Cosecha" ? " (¡Lista para cosechar!)" : ""}
+                      </option>
+                    `).join("")}
+                  </select>
+                  <small style="display:block; margin-top:6px; color:var(--texto-secundario);">
+                    * Recuerda cambiar la etapa a <strong>"Cosecha"</strong> cuando el cultivo esté maduro para permitir la recolección.
+                  </small>
+                </div>
+
+                <div style="display:flex; gap:12px; margin-top:24px; flex-wrap:wrap;">
+                  <button type="submit" class="btn-asistente verde btn-bloque">
+                    <span>💾</span> <span>${itemEdit ? "Guardar cambios de la parcela" : "Registrar esta parcela"}</span>
+                  </button>
+                  ${itemEdit ? `
+                    <button type="button" class="btn-asistente secundario btn-bloque" data-action="cancelEdit">
+                      <span>↩️</span> <span>Cancelar edición</span>
+                    </button>
+                  ` : ""}
+                </div>
+              </form>
+            </section>
+
+            <section class="tarjeta-asistente">
+              <h2><span>📋</span> <span>Parcelas registradas (${db.plots.length})</span></h2>
+              ${
+                db.plots.map(p => `
+                  <div class="tarjeta-asistente" style="border-width:2px; margin-bottom:16px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                      <strong style="font-size:22px; color:var(--texto-principal);">🌱 ${esc(p.name)}</strong>
+                      <span class="paso-ruta ${p.stage === "Cosecha" ? "activo" : ""}" style="font-size:16px;">
+                        ${p.stage === "Cosecha" ? "🌽 Lista para Cosechar" : "⏳ " + esc(p.stage)}
+                      </span>
+                    </div>
+
+                    <p style="margin:12px 0; color:var(--texto-secundario);">
+                      🌾 <strong>Cultivo:</strong> ${esc(p.crop)} · 📐 <strong>Área:</strong> ${num(p.area)} m²<br>
+                      📅 <strong>Fecha de siembra:</strong> ${fmt(p.sowing)}
+                    </p>
+
+                    <button class="btn-asistente secundario btn-bloque" data-action="editPlot" data-id="${p.id}">
+                      <span>✏️</span> <span>Editar parcela / Cambiar etapa</span>
+                    </button>
+                  </div>
+                `).join("") || `
+                  <div class="alerta-asistente alerta-info">
+                    <div class="icono-alerta">ℹ️</div>
+                    <div>Aún no has registrado parcelas. Completa el formulario de la izquierda para agregar la primera.</div>
+                  </div>
+                `
+              }
+            </section>
+          </div>
+        `;
+      }
+
+      // -------------------------------------------------------------
+      // VISTA: ACTIVIDADES Y LABORES
+      // -------------------------------------------------------------
+      if (page === "Actividades") {
+        html = `
+          <div class="encabezado-vista">
+            <h1><span>☑️</span> <span>Labores y Actividades de Campo</span></h1>
+            <p>Programa los cuidados que necesita cada parcela (riego, abono, deshierbe, control de plagas).</p>
+          </div>
+
+          <div class="cuadricula-dos">
+            <section class="tarjeta-asistente">
+              <h2><span>➕</span> <span>Programar nueva labor</span></h2>
+
+              <form id="taskForm">
+                <div class="grupo-campo">
+                  <label class="etiqueta-grande" for="taskPlot">
+                    <span class="icono-campo">🌱</span> Selecciona la parcela:
+                  </label>
+                  <select id="taskPlot" name="plotId" class="selector-grande" required>
+                    ${plotOptions()}
+                  </select>
+                </div>
+
+                <div class="grupo-campo">
+                  <label class="etiqueta-grande" for="taskDate">
+                    <span class="icono-campo">📅</span> Fecha programada:
+                  </label>
+                  <input
+                    id="taskDate"
+                    name="date"
+                    type="date"
+                    class="entrada-grande"
+                    value="${today()}"
+                    required
+                  >
+                </div>
+
+                <div class="grupo-campo">
+                  <label class="etiqueta-grande">
+                    <span class="icono-campo">🛠️</span> Elige una o más labores a realizar:
+                  </label>
+                  <div class="lista-opciones-grandes">
+                    ${[
+                      "💧 Riego profundo",
+                      "🌿 Deshierbe y limpieza",
+                      "🧪 Aplicación de abono orgánico",
+                      "🛡️ Inspección y control de plagas",
+                      "🚜 Acolchado y movimiento de tierra",
+                      "✂️ Poda y aclareo de follaje"
+                    ].map(act => `
+                      <label class="opcion-tactil">
+                        <input type="checkbox" name="actividades" value="${act}">
+                        <span>${act}</span>
+                      </label>
+                    `).join("")}
+                  </div>
+                </div>
+
+                <button type="submit" class="btn-asistente verde btn-bloque" ${db.plots.length ? "" : "disabled"}>
+                  <span>💾</span> <span>Guardar labores programadas</span>
+                </button>
+              </form>
+            </section>
+
+            <section class="tarjeta-asistente">
+              <h2><span>📋</span> <span>Listado de labores</span></h2>
+              ${
+                db.tasks.map(t => `
+                  <div class="tarjeta-asistente" style="border-width:2px; margin-bottom:14px; background:${t.done ? "#f8fafc" : "#ffffff"};">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                      <strong style="font-size:20px; ${t.done ? "text-decoration:line-through; color:#64748b;" : ""}">${esc(t.name)}</strong>
+                      <span class="paso-ruta ${t.done ? "activo" : ""}">
+                        ${t.done ? "✅ Terminada" : "⏳ Pendiente"}
+                      </span>
+                    </div>
+
+                    <p style="margin:8px 0; color:var(--texto-secundario);">
+                      🌱 <strong>Parcela:</strong> ${esc(plot(t.plotId)?.name || "Parcela")} · 📅 <strong>Fecha:</strong> ${fmt(t.date)}
+                    </p>
+
+                    <div style="display:flex; gap:10px; margin-top:12px; flex-wrap:wrap;">
+                      <button class="btn-asistente secundario" style="min-height:50px; flex:1;" data-action="toggleTask" data-id="${t.id}">
+                        <span>${t.done ? "↩️" : "✅"}</span> <span>${t.done ? "Reabrir labor" : "Marcar terminada"}</span>
+                      </button>
+                      <button class="btn-asistente rojo" style="min-height:50px;" data-action="deleteTask" data-id="${t.id}">
+                        <span>🗑️</span> <span>Eliminar</span>
+                      </button>
+                    </div>
+                  </div>
+                `).join("") || `
+                  <div class="alerta-asistente alerta-info">
+                    <div class="icono-alerta">ℹ️</div>
+                    <div>No hay labores pendientes. Puedes programar labores desde el formulario.</div>
+                  </div>
+                `
+              }
+            </section>
+          </div>
+        `;
+      }
+
+      // -------------------------------------------------------------
+      // VISTA: COSECHAS (CON REGLA ESTRICTA DE ETAPA DE COSECHA)
+      // -------------------------------------------------------------
+      if (page === "Cosechas") {
+        html = `
+          <div class="encabezado-vista">
+            <h1><span>🌽</span> <span>Registro de Cosechas</span></h1>
+            <p>Registra los kilogramos recolectados. Se sumarán automáticamente al catálogo de venta para los clientes.</p>
+          </div>
+
+          <div class="cuadricula-dos">
+            <section class="tarjeta-asistente">
+              <h2><span>🌾</span> <span>Registrar recolección</span></h2>
+
+              <form id="harvestForm">
+                <div class="grupo-campo">
+                  <label class="etiqueta-grande" for="harvestPlot">
+                    <span class="icono-campo">🌱</span> Parcela cosechada:
+                  </label>
+                  <select id="harvestPlot" name="plotId" class="selector-grande" required>
+                    ${plotOptions()}
+                  </select>
+                </div>
+
+                <!-- Contenedor dinámico del aviso de validación de etapa -->
+                <div id="avisoEtapaContainer"></div>
+
+                <div class="grupo-campo">
+                  <label class="etiqueta-grande" for="kg">
+                    <span class="icono-campo">⚖️</span> Cantidad cosechada en kilogramos (kg):
+                  </label>
+                  <input
+                    id="kg"
+                    name="kg"
+                    type="number"
+                    min="0.5"
+                    step="0.5"
+                    class="entrada-grande"
+                    placeholder="Ejemplo: 25.5"
+                    required
+                  >
+                </div>
+
+                <div class="grupo-campo">
+                  <label class="etiqueta-grande" for="harvestDate">
+                    <span class="icono-campo">📅</span> Fecha de la cosecha:
+                  </label>
+                  <input
+                    id="harvestDate"
+                    name="date"
+                    type="date"
+                    max="${today()}"
+                    class="entrada-grande"
+                    value="${today()}"
+                    required
+                  >
+                </div>
+
+                <div class="grupo-campo">
+                  <label class="etiqueta-grande">
+                    <span class="icono-campo">🔍</span> Calidad de la cosecha (opcional):
+                  </label>
+                  <div class="lista-opciones-grandes">
+                    ${[
+                      "✅ Calidad óptima para venta",
+                      "📏 Tamaño grande uniforme",
+                      "🌞 Maduración completa",
+                      "🛡️ Libre de plagas o daños",
+                      "📦 Empacado y listo"
+                    ].map(obs => `
+                      <label class="opcion-tactil">
+                        <input type="checkbox" name="obsCheck" value="${obs}">
+                        <span>${obs}</span>
+                      </label>
+                    `).join("")}
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  id="btnGuardarCosecha"
+                  class="btn-asistente verde btn-bloque"
+                  ${db.plots.length ? "" : "disabled"}
+                >
+                  <span>🌽</span> <span>Guardar cosecha y sumar al catálogo</span>
+                </button>
+              </form>
+            </section>
+
+            <section class="tarjeta-asistente">
+              <h2><span>📋</span> <span>Historial de cosechas (${db.harvests.length})</span></h2>
+              ${
+                [...db.harvests].reverse().map(h => `
+                  <div class="tarjeta-asistente" style="border-width:2px; margin-bottom:16px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                      <strong style="font-size:22px; color:var(--texto-principal);">🌾 ${esc(h.crop)}</strong>
+                      <span class="paso-ruta activo" style="font-size:18px;">
+                        📦 +${num(h.kg)} kg en tienda
+                      </span>
+                    </div>
+
+                    <p style="margin:10px 0; color:var(--texto-secundario);">
+                      🌱 <strong>Parcela de origen:</strong> ${esc(h.plotName)} · 📅 <strong>Fecha:</strong> ${fmt(h.date)}
+                    </p>
+
+                    ${h.notes ? `
+                      <div class="alerta-asistente alerta-info" style="padding:10px 14px; font-size:16px; margin:0;">
+                        <div>🔍 <strong>Observaciones:</strong> ${esc(h.notes)}</div>
+                      </div>
+                    ` : ""}
+                  </div>
+                `).join("") || `
+                  <div class="alerta-asistente alerta-info">
+                    <div class="icono-alerta">ℹ️</div>
+                    <div>Aún no hay cosechas registradas. Selecciona una parcela en etapa de "Cosecha" para comenzar.</div>
+                  </div>
+                `
+              }
+            </section>
+          </div>
+        `;
+      }
+
+      // -------------------------------------------------------------
+      // VISTA: REPORTES DE PRODUCCIÓN
+      // -------------------------------------------------------------
+      if (page === "Reportes") {
+        const crops = [...new Set(db.harvests.map(item => item.crop))];
+        html = `
+          <div class="encabezado-vista">
+            <h1><span>📋</span> <span>Reporte de Producción y Cosechas</span></h1>
+            <p>Resumen total de kilogramos cosechados y avance de tus actividades agrícolas.</p>
+          </div>
+
+          <div class="tarjeta-asistente">
+            <h2><span>🌾</span> <span>Producción total por cultivo</span></h2>
+            ${
+              crops.map(c => {
+                const totalCrop = db.harvests.filter(h => h.crop === c).reduce((sum, h) => sum + h.kg, 0);
+                return `
+                  <div class="tarjeta-asistente" style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
+                    <strong style="font-size:22px;">🌱 ${esc(c)}</strong>
+                    <span style="font-size:24px; font-weight:800; color:var(--verde-agricola);">
+                      ${num(totalCrop)} kg recolectados
+                    </span>
+                  </div>
+                `;
+              }).join("") || `
+                <div class="alerta-asistente alerta-info">
+                  <div class="icono-alerta">ℹ️</div>
+                  <div>Registra cosechas para ver las estadísticas de producción.</div>
+                </div>
+              `
+            }
+
+            <div class="alerta-asistente alerta-exito" style="margin-top:20px;">
+              <div class="icono-alerta">📦</div>
+              <div>
+                <div class="titulo-alerta">Total acumulado de cosecha: ${num(totalKg)} kg</div>
+                <p>Todos estos kilogramos se sincronizan con el catálogo de productos disponible para los clientes.</p>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      $("content").innerHTML = html;
+
+      // Si estamos en la vista de cosechas, ejecutar inmediatamente la validación visual de la etapa
+      if (page === "Cosechas") {
+        actualizarAvisoEtapaCosecha();
+        const selectPlot = $("harvestPlot");
+        if (selectPlot) {
+          selectPlot.addEventListener("change", actualizarAvisoEtapaCosecha);
+        }
+      }
+    }
+
+    // -------------------------------------------------------------
+    // LISTENERS Y EVENTOS
+    // -------------------------------------------------------------
+    document.addEventListener("click", async event => {
+      const button = event.target.closest("[data-page], [data-action]");
+      if (!button) return;
+
+      if (button.dataset.page) {
+        page = button.dataset.page;
+        editing = null;
+        notify("");
+        render();
+        return;
+      }
+
+      const action = button.dataset.action;
+
+      if (action === "editPlot") {
+        editing = button.dataset.id;
+        page = "Mis parcelas";
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+
+      if (action === "cancelEdit") {
+        editing = null;
+        render();
+        return;
+      }
+
+      const task = db.tasks.find(item => item.id === button.dataset.id);
+      if (!task) return;
+
+      if (action === "toggleTask") {
+        guardar("alternar_tarea", { id: task.id }, "Estado de la labor actualizado.", button);
+      }
+
+      if (action === "deleteTask") {
+        const confirmar = await mostrarConfirmacion({
+          icono: "🗑️",
+          titulo: "¿Eliminar esta labor?",
+          mensaje: `Se quitará "${task.name}" de las labores programadas.`,
+          textoConfirmar: "Sí, eliminar labor",
+          textoCancelar: "Cancelar",
+          variante: "rojo"
+        });
+        if (!confirmar) return;
+        guardar("eliminar_tarea", { id: task.id }, "Labor eliminada correctamente.", button);
+      }
+    });
+
+    document.addEventListener("submit", async event => {
+      if (!["plotForm", "taskForm", "harvestForm"].includes(event.target.id)) return;
+      event.preventDefault();
+
+      const values = Object.fromEntries(new FormData(event.target));
+
+      // Guardar o Editar Parcela
+      if (event.target.id === "plotForm") {
+        const area = Number(values.area);
+        if (!values.name.trim() || !values.crop.trim() || !Number.isFinite(area) || area <= 0 || !values.sowing) {
+          notify("Por favor revisa que el nombre, cultivo y superficie sean correctos.", "error");
+          return;
+        }
+
+        const current = plot(editing);
+        const previous = editing;
+        editing = null;
+
+        const ok = await guardar(
+          "guardar_parcela",
+          {
+            id: current?.id || null,
+            name: values.name.trim(),
+            crop: values.crop.trim(),
+            area,
+            sowing: values.sowing,
+            stage: values.stage
+          },
+          current ? "Parcela modificada exitosamente." : "¡Parcela registrada exitosamente!"
+        );
+
+        if (!ok) editing = previous;
+        return;
+      }
+
+      // Guardar Actividades en Lote
+      if (event.target.id === "taskForm") {
+        const seleccionadas = new FormData(event.target).getAll("actividades");
+        if (!seleccionadas.length || !plot(values.plotId) || !values.date) {
+          notify("Selecciona una parcela, la fecha y marca al menos una labor.", "aviso");
+          return;
+        }
+
+        await guardar(
+          "guardar_tarea",
+          {
+            actividades: seleccionadas,
+            plotId: values.plotId,
+            date: values.date
+          },
+          "¡Labores guardadas con éxito!"
+        );
+        return;
+      }
+
+      // Guardar Cosecha con VALIDACIÓN ESTRICTA DE ETAPA
+      if (event.target.id === "harvestForm") {
+        const current = plot(values.plotId);
+        const kg = Number(values.kg);
+        const observaciones = new FormData(event.target).getAll("obsCheck").join(", ");
+
+        if (!current) {
+          notify("Selecciona una parcela válida.", "error");
+          return;
+        }
+
+        // Validación frontend de etapa
+        if (current.stage !== "Cosecha") {
+          notify(
+            `No se puede cosechar: la parcela "${current.name}" está en etapa de ${current.stage}. Solo se puede cosechar cuando esté en etapa de "Cosecha".`,
+            "error"
+          );
+          return;
+        }
+
+        if (!Number.isFinite(kg) || kg <= 0) {
+          notify("Ingresa una cantidad de kilogramos válida mayor a cero.", "error");
+          return;
+        }
+
+        guardar(
+          "guardar_cosecha",
+          {
+            plotId: current.id,
+            kg,
+            date: values.date,
+            notes: observaciones
+          },
+          `¡Cosecha registrada con éxito! Se agregaron ${kg} kg de ${current.crop} a la tienda de clientes.`
+        );
+      }
+    });
+
+    agregarBotonSalir();
+    inicializarDictadoVoz($("accionesHeader"));
+
+    (async () => {
+      $("content").innerHTML = renderSkeletonTarjetas(3);
+      try {
+        db = (await api("cargar")).datos;
+      } catch (error) {
+        notify(error.message, "error");
+      } finally {
+        cargandoInicial = false;
+      }
+      render();
+
+      iniciarSincronizacion(async () => {
+        try {
+          db = (await api("cargar")).datos;
+          render();
+        } catch (_) {}
+      }, 25000);
+    })();
+  </script>
+</body>
+</html>

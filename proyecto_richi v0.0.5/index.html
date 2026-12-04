@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Huerto360 | Iniciar sesión y Registro</title>
+  <link rel="stylesheet" href="css/asistente-agricola.css">
+
+  <style>
+    :root {
+      color-scheme: light only;
+      --verde: #166534;
+      --verde-oscuro: #14532d;
+      --verde-claro: #dcfce7;
+      --lima: #bef264;
+      --texto: #0f172a;
+      --gris: #475569;
+      --borde: #cbd5e1;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Arial, sans-serif;
+      background: #f4f7f4 !important;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+      color: var(--texto) !important;
+      font-size: 18px;
+    }
+
+    .contenedor {
+      width: 100%;
+      max-width: 1080px;
+      min-height: 640px;
+      display: grid;
+      grid-template-columns: 0.95fr 1.15fr;
+      background: #ffffff;
+      border-radius: 32px;
+      overflow: hidden;
+      border: 1.5px solid #d5e0d7;
+      box-shadow: 0 24px 64px rgba(15, 23, 42, 0.10);
+      animation: h360FadeSlideUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .bienvenida {
+      padding: 44px 40px;
+      background: linear-gradient(155deg, #15803d, #14532d);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .bienvenida::after {
+      content: "";
+      position: absolute;
+      width: 360px;
+      height: 360px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 50%;
+      right: -165px;
+      top: 150px;
+      box-shadow: 0 0 0 48px rgba(255, 255, 255, 0.05);
+      pointer-events: none;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .logo-icono {
+      width: 54px;
+      height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--lima);
+      color: var(--verde-oscuro);
+      border-radius: 18px;
+      font-size: 28px;
+      font-weight: 800;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
+    }
+
+    .logo-texto {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+    }
+
+    .logo-texto span { color: var(--lima); }
+
+    .contenido-bienvenida {
+      max-width: 400px;
+      margin: 36px 0;
+      position: relative;
+      z-index: 1;
+    }
+
+    .etiqueta {
+      display: inline-block;
+      padding: 8px 16px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.15);
+      color: #ecfccb;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .contenido-bienvenida h1 {
+      font-size: 40px;
+      line-height: 1.12;
+      letter-spacing: -1px;
+      margin: 20px 0 16px;
+      color: #ffffff;
+    }
+
+    .contenido-bienvenida p {
+      color: #dcfce7;
+      line-height: 1.65;
+      font-size: 18px;
+    }
+
+    .beneficios {
+      display: grid;
+      gap: 14px;
+      margin-top: 26px;
+    }
+
+    .beneficio {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .check {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(190, 242, 100, 0.24);
+      color: var(--lima);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      flex: none;
+    }
+
+    .pie-bienvenida {
+      font-size: 15px;
+      color: #bbf7d0;
+      position: relative;
+      z-index: 1;
+    }
+
+    .formulario-lado {
+      padding: 34px clamp(22px, 4vw, 48px);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      max-height: 94vh;
+      overflow-y: auto;
+      background: #ffffff;
+    }
+
+    .barra-voz-login {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 18px;
+    }
+
+    .vista-formulario {
+      animation: h360FadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .logo-movil { display: none; }
+
+    .encabezado { margin-bottom: 22px; }
+
+    .encabezado h2 {
+      font-size: 32px;
+      margin-bottom: 8px;
+      letter-spacing: -0.6px;
+      color: var(--texto);
+    }
+
+    .encabezado p {
+      color: var(--gris);
+      font-size: 18px;
+      line-height: 1.5;
+    }
+
+    .campo { margin-bottom: 18px; }
+
+    .campo label {
+      display: block;
+      font-size: 18px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      color: var(--texto);
+    }
+
+    .entrada-fila-icono {
+      position: relative;
+      flex: 1;
+    }
+
+    .entrada-fila-icono input,
+    .entrada-fila-icono select {
+      width: 100%;
+      min-height: 56px;
+      border: 2px solid var(--borde);
+      border-radius: 16px;
+      padding: 0 86px 0 48px;
+      outline: none;
+      font-size: 18px;
+      background: #ffffff;
+      color: var(--texto);
+      transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+    }
+
+    .entrada-fila-icono select {
+      padding: 0 44px 0 48px;
+      appearance: none;
+      cursor: pointer;
+    }
+
+    .entrada-fila-icono input:focus,
+    .entrada-fila-icono select:focus {
+      border-color: var(--verde);
+      box-shadow: 0 0 0 4px rgba(22, 101, 52, 0.18);
+    }
+
+    .entrada-fila-icono input.campo-valido {
+      border-color: #16a34a;
+      background: #f0fdf4;
+    }
+
+    .entrada-fila-icono input.campo-invalido {
+      border-color: #dc2626;
+      background: #fef2f2;
+    }
+
+    .icono-campo {
+      position: absolute;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #64748b;
+      pointer-events: none;
+      font-size: 20px;
+    }
+
+    .flecha-select {
+      position: absolute;
+      right: 18px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      color: #64748b;
+      font-size: 14px;
+    }
+
+    .ver-password {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: 1.5px solid #cbd5e1;
+      border-radius: 9999px;
+      background: #f1f5f9;
+      color: var(--verde-oscuro);
+      font-weight: 800;
+      cursor: pointer;
+      padding: 6px 14px;
+      font-size: 16px;
+      min-height: 40px;
+    }
+
+    .opciones {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 8px 0 20px;
+    }
+
+    .recordarme {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--texto);
+      cursor: pointer;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .recordarme input {
+      accent-color: var(--verde);
+      cursor: pointer;
+      width: 26px;
+      height: 26px;
+    }
+
+    a {
+      color: var(--verde);
+      text-decoration: underline;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 18px;
+    }
+
+    .boton-login {
+      width: 100%;
+      min-height: 58px;
+      border: none;
+      border-radius: 9999px;
+      background: var(--verde);
+      color: #ffffff;
+      font-size: 20px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(22, 101, 52, 0.24);
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .boton-login:hover:not(:disabled) {
+      background: var(--verde-oscuro);
+      transform: translateY(-2px);
+    }
+
+    .boton-login:active:not(:disabled) { transform: scale(0.97); }
+    .boton-login:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .mensaje {
+      display: none;
+      padding: 16px 18px;
+      margin-bottom: 18px;
+      border-radius: 18px;
+      font-size: 18px;
+      line-height: 1.5;
+      font-weight: 600;
+    }
+
+    .mensaje.error   { display: block; background: #fee2e2; color: #7f1d1d; border: 2px solid #fca5a5; }
+    .mensaje.info    { display: block; background: #dbeafe; color: #1e3a8a; border: 2px solid #bfdbfe; }
+    .mensaje.success { display: block; background: #dcfce7; color: #14532d; border: 2px solid #86efac; }
+
+    .separador {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 22px 0 16px;
+      color: var(--gris);
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .separador::before,
+    .separador::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--borde);
+    }
+
+    .registro {
+      text-align: center;
+      color: var(--texto);
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .legal {
+      text-align: center;
+      margin-top: 22px;
+      color: #64748b;
+      font-size: 16px;
+      line-height: 1.5;
+    }
+
+    .lista-requisitos {
+      list-style: none;
+      margin-top: 10px;
+      padding: 12px 16px;
+      border-radius: 16px;
+      background: #f8faf8;
+      border: 1.5px solid var(--borde);
+      display: grid;
+      gap: 6px;
+      font-size: 17px;
+    }
+
+    .lista-requisitos li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+    }
+
+    .lista-requisitos li.falta  { color: #b91c1c; }
+    .lista-requisitos li.cumple { color: #15803d; }
+
+    .estado-coincide { margin-top: 8px; font-size: 17px; font-weight: 700; }
+    .estado-coincide.falta  { color: #b91c1c; }
+    .estado-coincide.cumple { color: #15803d; }
+
+    @media (max-width: 860px) {
+      body { padding: 12px; }
+      .contenedor { grid-template-columns: 1fr; max-width: 540px; min-height: auto; border-radius: 26px; }
+      .bienvenida { display: none; }
+      .formulario-lado { padding: 26px 20px; max-height: none; }
+      .logo-movil { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+      .logo-movil .logo-icono { width: 46px; height: 46px; font-size: 24px; }
+      .logo-movil .logo-texto { color: var(--verde-oscuro); font-size: 24px; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <main class="contenedor">
+
+    <!-- Lado Izquierdo: Bienvenida -->
+    <section class="bienvenida">
+      <div class="logo">
+        <div class="logo-icono">🌻</div>
+        <div class="logo-texto">Huerto<span>360</span></div>
+      </div>
+
+      <div class="contenido-bienvenida">
+        <span class="etiqueta">Del campo a tus manos</span>
+        <h1>Todo tu campo, en un solo lugar.</h1>
+        <p>
+          Plataforma sencilla y amigable para productores, trabajadores de campo,
+          transportistas y clientes que compran productos frescos.
+        </p>
+
+        <div class="beneficios">
+          <div class="beneficio"><span class="check">✓</span> Botones grandes y texto fácil de leer</div>
+          <div class="beneficio"><span class="check">✓</span> Dictado por voz para no batallar escribiendo</div>
+          <div class="beneficio"><span class="check">✓</span> Seguimiento claro de cosechas y entregas</div>
+        </div>
+      </div>
+
+      <div class="pie-bienvenida">© 2026 Huerto360 | Cultivando conexiones</div>
+    </section>
+
+    <!-- Lado Derecho: Formularios -->
+    <section class="formulario-lado">
+
+      <div class="logo-movil">
+        <div class="logo-icono">🌻</div>
+        <div class="logo-texto">Huerto<span style="color:#15803d">360</span></div>
+      </div>
+
+      <div class="barra-voz-login" id="zonaToggleVozLogin"></div>
+
+      <!-- VISTA: INICIAR SESIÓN -->
+      <div id="vistaLogin" class="vista-formulario">
+        <div class="encabezado">
+          <h2>👋 ¡Qué gusto verte!</h2>
+          <p>Ingresa tu correo y contraseña para entrar a tu panel de Huerto360.</p>
+        </div>
+
+        <form id="loginForm" novalidate>
+
+          <div class="campo">
+            <label for="correo">✉️ Correo electrónico</label>
+            <div class="entrada-fila-icono">
+              <span class="icono-campo">✉️</span>
+              <input
+                type="email"
+                id="correo"
+                name="correo"
+                placeholder="tucorreo@gmail.com"
+                autocomplete="username"
+                required
+              >
+            </div>
+          </div>
+
+          <div class="campo">
+            <label for="contrasena">🔒 Contraseña</label>
+            <div class="entrada-fila-icono">
+              <span class="icono-campo">🔒</span>
+              <input
+                type="password"
+                id="contrasena"
+                name="contrasena"
+                placeholder="Escribe tu contraseña"
+                autocomplete="current-password"
+                required
+              >
+              <button type="button" class="ver-password" id="verPassword">Ver</button>
+            </div>
+          </div>
+
+          <div class="opciones">
+            <label class="recordarme">
+              <input type="checkbox" id="recordarme">
+              Recordar mi correo
+            </label>
+            <a href="#" id="recuperar">¿Olvidaste tu contraseña?</a>
+          </div>
+
+          <div id="mensaje" class="mensaje" role="status" aria-live="polite"></div>
+
+          <button type="submit" id="btnSubmitLogin" class="boton-login">
+            <span>🔓</span> <span>Iniciar sesión ahora</span>
+          </button>
+
+        </form>
+
+        <div class="separador">¿NUEVO EN HUERTO360?</div>
+
+        <div class="registro">
+          ¿Aún no tienes cuenta?
+          <a href="#" id="crearCuenta">Crear una cuenta nueva</a>
+        </div>
+      </div>
+
+      <!-- VISTA: CREAR CUENTA (REGISTRO CON VALIDACIONES REALES) -->
+      <div id="vistaRegistro" class="vista-formulario" style="display: none;">
+        <div class="encabezado">
+          <h2>🌱 ¡Crea tu cuenta!</h2>
+          <p>Llena tus datos reales para registrarte en Huerto360.</p>
+        </div>
+
+        <form id="registroForm" novalidate>
+
+          <div class="campo">
+            <label for="regNombre">👤 Nombre completo (Nombre y Apellido)</label>
+            <div class="entrada-fila-icono">
+              <span class="icono-campo">👤</span>
+              <input
+                type="text"
+                id="regNombre"
+                name="regNombre"
+                placeholder="Ej. Roberto Gómez Pérez"
+                autocomplete="name"
+                required
+              >
+            </div>
+            <div id="ayudaRegNombre" class="ayuda-campo info">
+              <span>✍️</span> <span>Escribe tu nombre y al menos un apellido.</span>
+            </div>
+          </div>
+
+          <div class="campo">
+            <label for="regRol">🌾 ¿Cuál es tu trabajo o rol?</label>
+            <div class="entrada-fila-icono">
+              <span class="icono-campo">🌱</span>
+              <select id="regRol" name="regRol" required>
+                <option value="" disabled selected>Toca aquí para elegir tu rol</option>
+                <option value="agricultor">🌾 Agricultor (Productor y cosechas)</option>
+                <option value="cliente">🛒 Cliente (Comprador de productos)</option>
+                <option value="jornalero">👨‍🌾 Jornalero (Trabajador del campo)</option>
+                <option value="trasportista">🚚 Transportista (Logística y envíos)</option>
+              </select>
+              <span class="flecha-select">▼</span>
+            </div>
+          </div>
+
+          <div class="campo">
+            <label for="regCorreo">✉️ Correo electrónico real</label>
+            <div class="entrada-fila-icono">
+              <span class="icono-campo">✉️</span>
+              <input
+                type="email"
+                id="regCorreo"
+                name="regCorreo"
+                placeholder="Ej. roberto.gomez@gmail.com"
+                autocomplete="email"
+                required
+              >
+            </div>
+            <div id="ayudaRegCorreo" class="ayuda-campo info">
+              <span>📧</span> <span>Usa un correo real (Gmail, Hotmail, Outlook, etc.).</span>
+            </div>
+          </div>
+
+          <div class="campo">
+            <label for="regTelefono">📞 Teléfono celular real (10 dígitos)</label>
+            <div class="entrada-fila-icono">
+              <span class="icono-campo">📞</span>
+              <input
+                type="tel"
+                id="regTelefono"
+                name="regTelefono"
+                inputmode="numeric"
+                maxlength="14"
+                placeholder="Ej. 7712345678"
+                autocomplete="tel"
+                required
+              >
+            </div>
+            <div id="ayudaRegTelefono" class="ayuda-campo info">
+              <span>📱</span> <span>Ingresa 10 números reales para contacto y entregas.</span>
+            </div>
+          </div>
+
+          <div class="campo">
+            <label for="regContrasena">🔒 Crea una contraseña</label>
+            <div class="entrada-fila-icono">
+              <span class="icono-campo">🔒</span>
+              <input
+                type="password"
+                id="regContrasena"
+                name="regContrasena"
+                placeholder="Ejemplo: Huerto2026"
+                autocomplete="new-password"
+                required
+              >
+              <button type="button" class="ver-password" id="verPasswordReg">Ver</button>
+            </div>
+
+            <ul class="lista-requisitos" id="requisitosPass" aria-live="polite">
+              <li id="reqLargo" class="falta">✗ Mínimo 8 letras o números</li>
+              <li id="reqMayus" class="falta">✗ Al menos una letra MAYÚSCULA (A-Z)</li>
+              <li id="reqMinus" class="falta">✗ Al menos una letra minúscula (a-z)</li>
+              <li id="reqNum" class="falta">✗ Al menos un número (0-9)</li>
+            </ul>
+          </div>
+
+          <div class="campo">
+            <label for="regConfirmarContrasena">🔒 Repite tu contraseña</label>
+            <div class="entrada-fila-icono">
+              <span class="icono-campo">🔒</span>
+              <input
+                type="password"
+                id="regConfirmarContrasena"
+                name="regConfirmarContrasena"
+                placeholder="Vuelve a escribir tu contraseña"
+                autocomplete="new-password"
+                required
+              >
+              <button type="button" class="ver-password" id="verPasswordConfirm">Ver</button>
+            </div>
+            <div id="estadoCoincide" class="estado-coincide" aria-live="polite"></div>
+          </div>
+
+          <div class="opciones" style="margin-bottom: 18px;">
+            <label class="recordarme">
+              <input type="checkbox" id="regTerminos" checked>
+              Acepto los términos de servicio y privacidad
+            </label>
+          </div>
+
+          <div id="mensajeRegistro" class="mensaje" role="status" aria-live="polite"></div>
+
+          <button type="submit" id="btnSubmitRegistro" class="boton-login">
+            <span>✅</span> <span>Crear mi cuenta ahora</span>
+          </button>
+
+        </form>
+
+        <div class="separador">¿YA TIENES CUENTA?</div>
+
+        <div class="registro">
+          ¿Ya eres parte de Huerto360?
+          <a href="#" id="volverLogin">Iniciar sesión</a>
+        </div>
+      </div>
+
+      <div class="legal">
+        Al continuar, aceptas nuestros términos de servicio y aviso de privacidad.
+      </div>
+
+    </section>
+  </main>
+
+  <script src="js/huerto360-api.js"></script>
+  <script>
+    const vistaLogin = document.getElementById("vistaLogin");
+    const vistaRegistro = document.getElementById("vistaRegistro");
+    const btnCrearCuenta = document.getElementById("crearCuenta");
+    const btnVolverLogin = document.getElementById("volverLogin");
+
+    const loginForm = document.getElementById("loginForm");
+    const correo = document.getElementById("correo");
+    const contrasena = document.getElementById("contrasena");
+    const recordarme = document.getElementById("recordarme");
+    const mensaje = document.getElementById("mensaje");
+    const verPassword = document.getElementById("verPassword");
+    const recuperar = document.getElementById("recuperar");
+
+    const registroForm = document.getElementById("registroForm");
+    const regNombre = document.getElementById("regNombre");
+    const regRol = document.getElementById("regRol");
+    const regCorreo = document.getElementById("regCorreo");
+    const regTelefono = document.getElementById("regTelefono");
+    const regContrasena = document.getElementById("regContrasena");
+    const regConfirmarContrasena = document.getElementById("regConfirmarContrasena");
+    const regTerminos = document.getElementById("regTerminos");
+    const mensajeRegistro = document.getElementById("mensajeRegistro");
+    const verPasswordReg = document.getElementById("verPasswordReg");
+    const verPasswordConfirm = document.getElementById("verPasswordConfirm");
+
+    const reqLargo = document.getElementById("reqLargo");
+    const reqMayus = document.getElementById("reqMayus");
+    const reqMinus = document.getElementById("reqMinus");
+    const reqNum = document.getElementById("reqNum");
+    const estadoCoincide = document.getElementById("estadoCoincide");
+
+    // Recordar correo si el usuario marcó la casilla antes
+    const correoGuardado = localStorage.getItem("huerto360_correo_recordado");
+    if (correoGuardado) {
+      correo.value = correoGuardado;
+      recordarme.checked = true;
+    }
+
+    function actualizarChecklistItem(elemento, cumple, texto) {
+      elemento.className = cumple ? "cumple" : "falta";
+      elemento.textContent = (cumple ? "✓ " : "✗ ") + texto;
+    }
+
+    function validarSeguridadPassword(valor) {
+      const checks = {
+        largo: valor.length >= 8,
+        mayus: /[A-ZÁÉÍÓÚÑ]/.test(valor),
+        minus: /[a-záéíóúñ]/.test(valor),
+        num: /[0-9]/.test(valor)
+      };
+      actualizarChecklistItem(reqLargo, checks.largo, "Mínimo 8 letras o números");
+      actualizarChecklistItem(reqMayus, checks.mayus, "Al menos una letra MAYÚSCULA (A-Z)");
+      actualizarChecklistItem(reqMinus, checks.minus, "Al menos una letra minúscula (a-z)");
+      actualizarChecklistItem(reqNum, checks.num, "Al menos un número (0-9)");
+      return checks.largo && checks.mayus && checks.minus && checks.num;
+    }
+
+    function validarCoincidenciaPassword() {
+      const p1 = regContrasena.value;
+      const p2 = regConfirmarContrasena.value;
+      if (!p2) {
+        estadoCoincide.textContent = "";
+        estadoCoincide.className = "estado-coincide";
+        return false;
+      }
+      if (p1 === p2) {
+        estadoCoincide.textContent = "✓ Las contraseñas coinciden";
+        estadoCoincide.className = "estado-coincide cumple";
+        return true;
+      } else {
+        estadoCoincide.textContent = "✗ Aún no coinciden, revísalas con el botón 'Ver'";
+        estadoCoincide.className = "estado-coincide falta";
+        return false;
+      }
+    }
+
+    // Validación en vivo de Nombre Completo, Correo Real y Teléfono Real
+    regNombre.addEventListener("input", () => {
+      const ayuda = document.getElementById("ayudaRegNombre");
+      if (!regNombre.value.trim()) {
+        regNombre.classList.remove("campo-valido", "campo-invalido");
+        ayuda.className = "ayuda-campo info";
+        ayuda.innerHTML = `<span>✍️</span> <span>Escribe tu nombre y al menos un apellido.</span>`;
+        return;
+      }
+      const r = validarNombreCompletoJS(regNombre.value);
+      regNombre.classList.toggle("campo-valido", r.valido);
+      regNombre.classList.toggle("campo-invalido", !r.valido);
+      ayuda.className = "ayuda-campo " + (r.valido ? "ok" : "error");
+      ayuda.innerHTML = r.valido
+        ? `<span>✅</span> <span>Nombre completo válido.</span>`
+        : `<span>⚠️</span> <span>${r.error}</span>`;
+    });
+
+    regCorreo.addEventListener("input", () => {
+      const ayuda = document.getElementById("ayudaRegCorreo");
+      if (!regCorreo.value.trim()) {
+        regCorreo.classList.remove("campo-valido", "campo-invalido");
+        ayuda.className = "ayuda-campo info";
+        ayuda.innerHTML = `<span>📧</span> <span>Usa un correo real (Gmail, Hotmail, Outlook, etc.).</span>`;
+        return;
+      }
+      const r = validarCorreoRealJS(regCorreo.value);
+      regCorreo.classList.toggle("campo-valido", r.valido);
+      regCorreo.classList.toggle("campo-invalido", !r.valido);
+      ayuda.className = "ayuda-campo " + (r.valido ? "ok" : "error");
+      ayuda.innerHTML = r.valido
+        ? `<span>✅</span> <span>Correo válido.</span>`
+        : `<span>⚠️</span> <span>${r.error}</span>`;
+    });
+
+    regTelefono.addEventListener("input", () => {
+      const ayuda = document.getElementById("ayudaRegTelefono");
+      if (!regTelefono.value.trim()) {
+        regTelefono.classList.remove("campo-valido", "campo-invalido");
+        ayuda.className = "ayuda-campo info";
+        ayuda.innerHTML = `<span>📱</span> <span>Ingresa 10 números reales para contacto y entregas.</span>`;
+        return;
+      }
+      const r = validarTelefonoRealJS(regTelefono.value);
+      regTelefono.classList.toggle("campo-valido", r.valido);
+      regTelefono.classList.toggle("campo-invalido", !r.valido);
+      ayuda.className = "ayuda-campo " + (r.valido ? "ok" : "error");
+      ayuda.innerHTML = r.valido
+        ? `<span>✅</span> <span>Teléfono real válido (${r.valor}).</span>`
+        : `<span>⚠️</span> <span>${r.error}</span>`;
+    });
+
+    regContrasena.addEventListener("input", () => {
+      validarSeguridadPassword(regContrasena.value);
+      validarCoincidenciaPassword();
+    });
+
+    regConfirmarContrasena.addEventListener("input", validarCoincidenciaPassword);
+
+    const rutasRol = {
+      admin: "huerto360.html",
+      cliente: "cliente.html",
+      agricultor: "Agricultor.html",
+      jornalero: "Jornalero.html",
+      trasportista: "Trasportista.html"
+    };
+
+    const nombresRol = {
+      admin: "Administrador",
+      cliente: "Cliente",
+      agricultor: "Agricultor",
+      jornalero: "Jornalero",
+      trasportista: "Transportista"
+    };
+
+    function mostrarMensaje(texto, tipo = "info") {
+      mensaje.textContent = texto;
+      mensaje.className = "mensaje " + tipo;
+    }
+
+    function mostrarMensajeRegistro(texto, tipo = "info") {
+      mensajeRegistro.textContent = texto;
+      mensajeRegistro.className = "mensaje " + tipo;
+    }
+
+    function irARegistro() {
+      vistaLogin.style.display = "none";
+      vistaRegistro.style.display = "block";
+      mensaje.className = "mensaje";
+      mensajeRegistro.className = "mensaje";
+      regNombre.focus();
+    }
+
+    function irALogin() {
+      vistaRegistro.style.display = "none";
+      vistaLogin.style.display = "block";
+      mensaje.className = "mensaje";
+      mensajeRegistro.className = "mensaje";
+      correo.focus();
+    }
+
+    btnCrearCuenta.addEventListener("click", e => { e.preventDefault(); irARegistro(); });
+    btnVolverLogin.addEventListener("click", e => { e.preventDefault(); irALogin(); });
+
+    const togglePass = (inp, btn) => {
+      const visible = inp.type === "text";
+      inp.type = visible ? "password" : "text";
+      btn.textContent = visible ? "Ver" : "Ocultar";
+    };
+    verPassword.addEventListener("click", () => togglePass(contrasena, verPassword));
+    verPasswordReg.addEventListener("click", () => togglePass(regContrasena, verPasswordReg));
+    verPasswordConfirm.addEventListener("click", () => togglePass(regConfirmarContrasena, verPasswordConfirm));
+
+    async function enviar(url, datos) {
+      const respuesta = await fetch(url, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(datos)
+      });
+      let json = {};
+      try { json = await respuesta.json(); } catch (_) {}
+      return { ok: respuesta.ok && !json.error, json };
+    }
+
+    // REGISTRO DE CUENTA
+    registroForm.addEventListener("submit", async evento => {
+      evento.preventDefault();
+      mensajeRegistro.className = "mensaje";
+
+      const valNombre = validarNombreCompletoJS(regNombre.value);
+      if (!valNombre.valido) {
+        mostrarMensajeRegistro(valNombre.error, "error");
+        regNombre.focus();
+        return;
+      }
+
+      const rolVal = regRol.value;
+      if (!rolVal) {
+        mostrarMensajeRegistro("Por favor selecciona tu rol en la plataforma.", "error");
+        regRol.focus();
+        return;
+      }
+
+      const valCorreo = validarCorreoRealJS(regCorreo.value);
+      if (!valCorreo.valido) {
+        mostrarMensajeRegistro(valCorreo.error, "error");
+        regCorreo.focus();
+        return;
+      }
+
+      const valTel = validarTelefonoRealJS(regTelefono.value);
+      if (!valTel.valido) {
+        mostrarMensajeRegistro(valTel.error, "error");
+        regTelefono.focus();
+        return;
+      }
+
+      const passVal = regContrasena.value;
+      const passConfVal = regConfirmarContrasena.value;
+
+      if (!validarSeguridadPassword(passVal)) {
+        mostrarMensajeRegistro("Completa todos los puntos en verde de tu contraseña antes de continuar.", "error");
+        regContrasena.focus();
+        return;
+      }
+
+      if (passVal !== passConfVal) {
+        mostrarMensajeRegistro("Las contraseñas no coinciden. Asegúrate de escribirlas iguales.", "error");
+        regConfirmarContrasena.focus();
+        return;
+      }
+
+      if (!regTerminos.checked) {
+        mostrarMensajeRegistro("Debes aceptar los términos de servicio para continuar.", "error");
+        regTerminos.focus();
+        return;
+      }
+
+      const btn = document.getElementById("btnSubmitRegistro");
+      await conCargandoBoton(btn, "Verificando y creando cuenta...", async () => {
+        try {
+          const { ok, json } = await enviar("api/registro.php", {
+            nombre: valNombre.valor,
+            rol: rolVal,
+            correo: valCorreo.valor,
+            telefono: valTel.valor,
+            contrasena: passVal
+          });
+
+          if (!ok) {
+            mostrarMensajeRegistro(json.error || "No se pudo crear la cuenta. Intenta de nuevo.", "error");
+            return;
+          }
+
+          const destino = rutasRol[rolVal] || "index.html";
+          const nombreRol = nombresRol[rolVal] || "Usuario";
+
+          mostrarMensajeRegistro(
+            `¡Cuenta creada con éxito! Bienvenido(a), ${valNombre.valor} (${nombreRol}). Entrando...`,
+            "success"
+          );
+
+          setTimeout(() => { window.location.href = destino; }, 1200);
+        } catch {
+          mostrarMensajeRegistro("No se pudo conectar con el servidor. Revisa que XAMPP esté encendido.", "error");
+        }
+      });
+    });
+
+    // INICIO DE SESIÓN
+    loginForm.addEventListener("submit", async evento => {
+      evento.preventDefault();
+      mensaje.className = "mensaje";
+
+      const correoVal = correo.value.trim().toLowerCase();
+      const passVal = contrasena.value;
+
+      if (!correoVal || !passVal) {
+        mostrarMensaje("Completa tu correo electrónico y contraseña para continuar.", "error");
+        (!correoVal ? correo : contrasena).focus();
+        return;
+      }
+
+      if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(correoVal)) {
+        mostrarMensaje("Escribe un correo electrónico con formato válido.", "error");
+        correo.focus();
+        return;
+      }
+
+      if (recordarme.checked) {
+        localStorage.setItem("huerto360_correo_recordado", correoVal);
+      } else {
+        localStorage.removeItem("huerto360_correo_recordado");
+      }
+
+      const btn = document.getElementById("btnSubmitLogin");
+      await conCargandoBoton(btn, "Ingresando a tu cuenta...", async () => {
+        try {
+          const { ok, json } = await enviar("api/login.php", {
+            correo: correoVal,
+            contrasena: passVal
+          });
+
+          if (!ok) {
+            mostrarMensaje(json.error || "Correo o contraseña incorrectos.", "error");
+            contrasena.focus();
+            return;
+          }
+
+          mostrarMensaje(`¡Bienvenido(a) de nuevo, ${json.usuario.nombre}! Abriendo tu panel...`, "success");
+          const destino = rutasRol[json.usuario.rol] || "huerto360.html";
+          setTimeout(() => { window.location.href = destino; }, 900);
+        } catch {
+          mostrarMensaje("No se pudo conectar con el servidor. Revisa que XAMPP esté encendido.", "error");
+        }
+      });
+    });
+
+    recuperar.addEventListener("click", e => {
+      e.preventDefault();
+      mostrarAlertaModal({
+        icono: "🔑",
+        titulo: "Recuperación de contraseña",
+        mensaje: "Por seguridad, las contraseñas están cifradas. Pide al Administrador de Huerto360 que restablezca tu acceso si olvidaste tu clave.",
+        tipo: "info"
+      });
+    });
+
+    inicializarDictadoVoz(document.getElementById("zonaToggleVozLogin"));
+
+    if (window.location.hash === "#registro" || window.location.hash === "#crear-cuenta") {
+      irARegistro();
+    }
+  </script>
+</body>
+</html>
