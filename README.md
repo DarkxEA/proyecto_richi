@@ -85,6 +85,24 @@ Desde **phpMyAdmin** ([http://localhost/phpmyadmin/](http://localhost/phpmyadmin
 1. `Huerto360.sql` (crea la base `Huerto360`, tablas, índices y datos iniciales).
 2. `SPs.sql` (crea los 13 Procedimientos Almacenados transaccionales con las validaciones de cosecha y stock).
 
-### 4. Acceso Web
+### 4. Acceso Web Local
 Ingresa en tu navegador a:
 👉 **[http://localhost/proyecto_richi/index.html](http://localhost/proyecto_richi/index.html)**
+
+---
+
+## ☁️ Ejecución en la Nube / Desde GitHub (Sin `localhost`)
+
+> **Nota técnica:** **GitHub Pages** solo sirve páginas estáticas (HTML/CSS/JS) y **no ejecuta PHP ni MySQL**. Para ejecutar Huerto360 en la nube sin usar XAMPP local existen 2 opciones listas en este repositorio:
+
+### Opción 1: GitHub Codespaces (Corre directo en GitHub, 100% gratis)
+El repositorio incluye `.devcontainer/devcontainer.json` y `.devcontainer/start.sh`:
+1. Entra a tu repositorio en GitHub: `https://github.com/DarkxEA/proyecto_richi`.
+2. Haz clic en el botón verde **`<> Code`** ➔ pestaña **`Codespaces`** ➔ **`Create codespace on main`**.
+3. GitHub instalará automáticamente **PHP 8.2 + MariaDB**, importará `Huerto360.sql` y `SPs.sql`, y abrirá una URL pública `https://...app.github.dev` lista para usar.
+
+### Opción 2: Despliegue 24/7 en Render / Railway con Docker
+El repositorio incluye un **`Dockerfile`** en la raíz y `conecion.php` ya lee variables de entorno (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `DB_SSL`):
+1. Crea una base de datos MySQL gratuita en la nube (por ejemplo en **Aiven**, **Filess.io** o **Railway**).
+2. Importa las tablas de `Huerto360.sql` y los procedimientos de `SPs.sql` en esa base (si la base tiene otro nombre, quita las líneas `CREATE DATABASE` y `USE Huerto360;`).
+3. En **Render.com** o **Railway.app**, crea un **Web Service** conectado a `DarkxEA/proyecto_richi` (detectará el `Dockerfile` automáticamente) y agrega las variables de entorno `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`.
