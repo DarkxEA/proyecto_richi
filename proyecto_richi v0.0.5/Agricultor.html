@@ -345,11 +345,17 @@
                   <label class="etiqueta-grande" for="plotCrop">
                     <span class="icono-campo">🌾</span> Cultivo sembrado:
                   </label>
+                  <div class="chips-expressive" style="margin-bottom:10px;">
+                    ${["🍅 Tomate", "🥬 Lechuga", "🥕 Zanahoria", "🌽 Maíz", "🎃 Calabaza", "🫘 Frijol"].map(c => {
+                      const val = c.split(" ")[1];
+                      return `<button type="button" class="chip-filtro btn-chip-cultivo" data-cultivo="${val}" style="min-height:46px; padding:8px 14px; font-size:16px;">${c}</button>`;
+                    }).join("")}
+                  </div>
                   <input
                     id="plotCrop"
                     name="crop"
                     class="entrada-grande"
-                    placeholder="Ejemplo: Maíz, Tomate, Frijol, Lechuga"
+                    placeholder="O escribe otro cultivo (ej. Chile, Fresa)"
                     value="${esc(itemEdit?.crop)}"
                     required
                   >
@@ -359,6 +365,9 @@
                   <label class="etiqueta-grande" for="plotArea">
                     <span class="icono-campo">📐</span> Superficie del terreno (metros cuadrados - m²):
                   </label>
+                  <div class="chips-expressive" style="margin-bottom:10px;">
+                    ${[100, 500, 2000, 4000].map(m => `<button type="button" class="chip-filtro btn-chip-area" data-area="${m}" style="min-height:46px; padding:8px 14px; font-size:16px;">📏 ${m.toLocaleString("es-MX")} m²</button>`).join("")}
+                  </div>
                   <input
                     id="plotArea"
                     name="area"
@@ -368,21 +377,6 @@
                     class="entrada-grande"
                     placeholder="Ejemplo: 500"
                     value="${esc(itemEdit?.area)}"
-                    required
-                  >
-                </div>
-
-                <div class="grupo-campo">
-                  <label class="etiqueta-grande" for="plotSowing">
-                    <span class="icono-campo">📅</span> Fecha en que se sembró:
-                  </label>
-                  <input
-                    id="plotSowing"
-                    name="sowing"
-                    type="date"
-                    max="${today()}"
-                    class="entrada-grande"
-                    value="${esc(itemEdit?.sowing || today())}"
                     required
                   >
                 </div>
@@ -398,8 +392,26 @@
                       </option>
                     `).join("")}
                   </select>
-                  <small style="display:block; margin-top:6px; color:var(--texto-secundario);">
+                  <small id="ayudaEtapaParcela" style="display:block; margin-top:6px; color:var(--texto-secundario);">
                     * Recuerda cambiar la etapa a <strong>"Cosecha"</strong> cuando el cultivo esté maduro para permitir la recolección.
+                  </small>
+                </div>
+
+                <div class="grupo-campo">
+                  <label class="etiqueta-grande" for="plotSowing" id="lblFechaParcela">
+                    <span class="icono-campo">📅</span> Fecha en que se sembró:
+                  </label>
+                  <input
+                    id="plotSowing"
+                    name="sowing"
+                    type="date"
+                    max="${today()}"
+                    class="entrada-grande"
+                    value="${esc(itemEdit?.sowing || today())}"
+                    required
+                  >
+                  <small id="ayudaFechaParcela" style="display:block; margin-top:6px; color:var(--texto-secundario);">
+                    Fecha en que pusiste la semilla o planta en esta parcela.
                   </small>
                 </div>
 
@@ -726,6 +738,39 @@
         if (selectPlot) {
           selectPlot.addEventListener("change", actualizarAvisoEtapaCosecha);
         }
+      }
+
+      if (page === "Mis parcelas") {
+        const selEtapa = $("plotStage");
+        const lblFecha = $("lblFechaParcela");
+        const ayudaFecha = $("ayudaFechaParcela");
+        const actualizarEtiquetaFecha = () => {
+          if (!selEtapa || !lblFecha) return;
+          const mapa = {
+            "Siembra":     ["📅 Fecha en que se sembró:", "Fecha en que pusiste la semilla o planta en esta parcela."],
+            "Crecimiento": ["🌱 Fecha de siembra (en crecimiento):", "Fecha en que inició el crecimiento de tu cultivo."],
+            "Floración":   ["🌸 Fecha de siembra (en floración):", "Tu cultivo está floreando; pronto pasará a cosecha."],
+            "Cosecha":     ["🌽 Fecha en que se cosechó / lista para cosechar:", "Indica la fecha en que el cultivo alcanzó su punto de cosecha."],
+            "Finalizado":  ["✅ Fecha en que finalizó la cosecha:", "Fecha en que terminó el ciclo productivo de esta parcela."]
+          };
+          const [t, a] = mapa[selEtapa.value] || mapa["Siembra"];
+          lblFecha.innerHTML = t;
+          if (ayudaFecha) ayudaFecha.textContent = a;
+        };
+        if (selEtapa) {
+          selEtapa.addEventListener("change", actualizarEtiquetaFecha);
+          actualizarEtiquetaFecha();
+        }
+        document.querySelectorAll(".btn-chip-cultivo").forEach(b => {
+          b.addEventListener("click", () => {
+            if ($("plotCrop")) $("plotCrop").value = b.dataset.cultivo;
+          });
+        });
+        document.querySelectorAll(".btn-chip-area").forEach(b => {
+          b.addEventListener("click", () => {
+            if ($("plotArea")) $("plotArea").value = b.dataset.area;
+          });
+        });
       }
     }
 

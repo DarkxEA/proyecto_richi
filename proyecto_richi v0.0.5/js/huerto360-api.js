@@ -647,6 +647,19 @@ function hablarTexto(texto, forzar = false) {
   } catch (_) {}
 }
 
+function describirPantallaActual(forzar = false) {
+  if (!_estadoTalkback.activo && !forzar) return;
+  const h1 = document.querySelector("main h1, .encabezado h2, #view h1");
+  const p = document.querySelector("main .encabezado-vista p, main .tarjeta-asistente p, .encabezado p");
+  const alerta = document.querySelector("#message .alerta-asistente, #mensaje.error, #mensaje.success");
+  const partes = [];
+  if (h1?.innerText) partes.push("Estás en: " + h1.innerText);
+  if (p?.innerText) partes.push(p.innerText);
+  if (alerta?.innerText) partes.push("Aviso importante: " + alerta.innerText);
+  if (!partes.length) partes.push("Pantalla de Huerto 360 lista. Toca cualquier botón u opción para escucharlo.");
+  hablarTexto(partes.join(". "), forzar);
+}
+
 function inicializarLecturaVoz(contenedorObjetivo = null) {
   if (document.getElementById("btnToggleTalkbackGlobal")) return;
 
@@ -654,13 +667,23 @@ function inicializarLecturaVoz(contenedorObjetivo = null) {
   btn.id = "btnToggleTalkbackGlobal";
   btn.type = "button";
   btn.className = "pill-voz-toggle" + (_estadoTalkback.activo ? " activo" : "");
-  btn.title = "Activa o desactiva la lectura en voz alta de botones, opciones y mensajes";
+  btn.title = "Activa o desactiva la lectura en voz alta de pantallas, botones, opciones y mensajes";
+
+  const btnLeer = document.createElement("button");
+  btnLeer.id = "btnLeerPantallaGlobal";
+  btnLeer.type = "button";
+  btnLeer.className = "pill-voz-toggle";
+  btnLeer.innerHTML = `<span style="font-size:20px;">🗣️</span> <span>Escuchar pantalla</span>`;
+  btnLeer.title = "Escuchar la descripción de esta pantalla";
+  btnLeer.style.display = _estadoTalkback.activo ? "inline-flex" : "none";
+  btnLeer.addEventListener("click", () => describirPantallaActual(true));
 
   const actualizarBtn = () => {
     btn.classList.toggle("activo", _estadoTalkback.activo);
     btn.innerHTML = _estadoTalkback.activo
       ? `<span style="font-size:22px;">🔊</span> <span>Lectura en voz: Activada</span>`
       : `<span style="font-size:22px;">🔈</span> <span>Lectura en voz: Apagada</span>`;
+    btnLeer.style.display = _estadoTalkback.activo ? "inline-flex" : "none";
   };
   actualizarBtn();
 
@@ -669,7 +692,7 @@ function inicializarLecturaVoz(contenedorObjetivo = null) {
     localStorage.setItem("huerto360_talkback", _estadoTalkback.activo ? "1" : "0");
     actualizarBtn();
     if (_estadoTalkback.activo) {
-      hablarTexto("Lectura en voz activada. Toca cualquier botón, opción o campo para escucharlo.", true);
+      describirPantallaActual(true);
     } else if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -678,6 +701,7 @@ function inicializarLecturaVoz(contenedorObjetivo = null) {
   const slot = contenedorObjetivo || document.querySelector(".acciones-barra-superior") || document.querySelector(".barra-recorrido-agricola");
   if (slot) {
     slot.appendChild(btn);
+    slot.appendChild(btnLeer);
   } else {
     btn.style.cssText = "position:fixed;bottom:82px;left:18px;z-index:9990;";
     document.body.appendChild(btn);
@@ -689,7 +713,7 @@ function inicializarLecturaVoz(contenedorObjetivo = null) {
 
     const extraerDescripcion = el => {
       if (!el) return "";
-      if (el.id === "btnToggleTalkbackGlobal") return "";
+      if (el.id === "btnToggleTalkbackGlobal" || el.id === "btnLeerPantallaGlobal") return "";
       const tag = el.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
         const lbl = el.id ? document.querySelector(`label[for="${el.id}"]`) : null;
@@ -708,8 +732,13 @@ function inicializarLecturaVoz(contenedorObjetivo = null) {
 
     document.addEventListener("click", e => {
       if (!_estadoTalkback.activo) return;
+      const pageBtn = e.target.closest("[data-page]");
+      if (pageBtn) {
+        setTimeout(() => describirPantallaActual(false), 180);
+        return;
+      }
       const target = e.target.closest("button, a, .opcion-tactil, .chip-filtro");
-      if (target && target.id !== "btnToggleTalkbackGlobal") {
+      if (target && target.id !== "btnToggleTalkbackGlobal" && target.id !== "btnLeerPantallaGlobal") {
         hablarTexto(extraerDescripcion(target));
       }
     }, true);
