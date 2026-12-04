@@ -678,6 +678,55 @@
         </div>
       </div>
 
+      <!-- VISTA: VERIFICAR CÓDIGO DE 6 DÍGITOS (CORREO Y TELÉFONO) -->
+      <div id="vistaVerificarCodigo" class="vista-formulario" style="display: none;">
+        <div class="encabezado">
+          <h2>🔐 Verifica tu correo y teléfono</h2>
+          <p id="textoDestinoCodigo">
+            Escribe el código de 6 dígitos que enviamos para confirmar que tus datos son reales.
+          </p>
+        </div>
+
+        <div id="cajaSimuladorCodigo" class="alerta-asistente aviso-asistente" style="margin-bottom:20px; display:none;">
+          <span class="icono-alerta">📩</span>
+          <div>
+            <strong style="display:block; font-size:18px; margin-bottom:4px;">Bandeja de prueba (SMS / Correo):</strong>
+            <span>Tu código de verificación es: <strong id="valorCodigoDemo" style="font-size:24px; letter-spacing:4px; color:#14532d; background:#dcfce7; padding:4px 12px; border-radius:10px;">000000</strong></span>
+            <small style="display:block; margin-top:6px; font-size:15px;">(En servidor con SMTP/Twilio se envía directo a tu bandeja o celular; aquí se muestra para pruebas).</small>
+          </div>
+        </div>
+
+        <form id="verificarForm" novalidate>
+          <div class="campo">
+            <label for="codigoVerificacion">🔢 Código de 6 dígitos</label>
+            <input
+              type="text"
+              id="codigoVerificacion"
+              inputmode="numeric"
+              maxlength="6"
+              placeholder="Ej. 482910"
+              style="width:100%; min-height:64px; font-size:28px; font-weight:800; letter-spacing:10px; text-align:center; border:2px solid var(--borde); border-radius:18px; padding:10px 16px;"
+              required
+            >
+          </div>
+
+          <div id="mensajeVerificacion" class="mensaje" role="status" aria-live="polite"></div>
+
+          <button type="submit" id="btnConfirmarCodigo" class="boton-login" style="margin-bottom:14px;">
+            <span>✅</span> <span>Verificar y crear mi cuenta</span>
+          </button>
+
+          <div style="display:flex; gap:12px; flex-wrap:wrap;">
+            <button type="button" id="btnReenviarCodigo" class="btn btn-secundario" style="flex:1; min-width:160px;">
+              <span>🔄</span> <span>Reenviar código</span>
+            </button>
+            <button type="button" id="btnCorregirRegistro" class="btn btn-secundario" style="flex:1; min-width:160px;">
+              <span>⬅️</span> <span>Corregir mis datos</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
       <div class="legal">
         Al continuar, aceptas nuestros términos de servicio y aviso de privacidad.
       </div>
@@ -689,8 +738,10 @@
   <script>
     const vistaLogin = document.getElementById("vistaLogin");
     const vistaRegistro = document.getElementById("vistaRegistro");
+    const vistaVerificarCodigo = document.getElementById("vistaVerificarCodigo");
     const btnCrearCuenta = document.getElementById("crearCuenta");
     const btnVolverLogin = document.getElementById("volverLogin");
+    let ultimoPayloadRegistro = null;
 
     const loginForm = document.getElementById("loginForm");
     const correo = document.getElementById("correo");
@@ -850,6 +901,7 @@
 
     function irARegistro() {
       vistaLogin.style.display = "none";
+      vistaVerificarCodigo.style.display = "none";
       vistaRegistro.style.display = "block";
       mensaje.className = "mensaje";
       mensajeRegistro.className = "mensaje";
@@ -858,10 +910,30 @@
 
     function irALogin() {
       vistaRegistro.style.display = "none";
+      vistaVerificarCodigo.style.display = "none";
       vistaLogin.style.display = "block";
       mensaje.className = "mensaje";
       mensajeRegistro.className = "mensaje";
       correo.focus();
+    }
+
+    function irAVerificar(correoTxt, telTxt, codigoDemo) {
+      vistaLogin.style.display = "none";
+      vistaRegistro.style.display = "none";
+      vistaVerificarCodigo.style.display = "block";
+      document.getElementById("textoDestinoCodigo").textContent =
+        `Enviamos un código de 6 dígitos al correo ${correoTxt} y por SMS al ${telTxt}.`;
+      const cajaDemo = document.getElementById("cajaSimuladorCodigo");
+      if (codigoDemo) {
+        document.getElementById("valorCodigoDemo").textContent = codigoDemo;
+        cajaDemo.style.display = "flex";
+      } else {
+        cajaDemo.style.display = "none";
+      }
+      const msgV = document.getElementById("mensajeVerificacion");
+      msgV.className = "mensaje";
+      document.getElementById("codigoVerificacion").value = "";
+      document.getElementById("codigoVerificacion").focus();
     }
 
     btnCrearCuenta.addEventListener("click", e => { e.preventDefault(); irARegistro(); });
@@ -943,32 +1015,89 @@
       }
 
       const btn = document.getElementById("btnSubmitRegistro");
-      await conCargandoBoton(btn, "Verificando y creando cuenta...", async () => {
+      await conCargandoBoton(btn, "Enviando código de verificación...", async () => {
         try {
-          const { ok, json } = await enviar("api/registro.php", {
+          ultimoPayloadRegistro = {
+            accion: "solicitar_codigo",
             nombre: valNombre.valor,
             rol: rolVal,
             correo: valCorreo.valor,
             telefono: valTel.valor,
             contrasena: passVal
-          });
+          };
+
+          const { ok, json } = await enviar("api/registro.php", ultimoPayloadRegistro);
 
           if (!ok) {
-            mostrarMensajeRegistro(json.error || "No se pudo crear la cuenta. Intenta de nuevo.", "error");
+            mostrarMensajeRegistro(json.error || "No se pudo enviar el código. Intenta de nuevo.", "error");
             return;
           }
 
-          const destino = rutasRol[rolVal] || "index.html";
-          const nombreRol = nombresRol[rolVal] || "Usuario";
-
-          mostrarMensajeRegistro(
-            `¡Cuenta creada con éxito! Bienvenido(a), ${valNombre.valor} (${nombreRol}). Entrando...`,
-            "success"
-          );
-
-          setTimeout(() => { window.location.href = destino; }, 1200);
+          irAVerificar(valCorreo.valor, valTel.valor, json.codigo_demo);
         } catch {
           mostrarMensajeRegistro("No se pudo conectar con el servidor. Revisa que XAMPP esté encendido.", "error");
+        }
+      });
+    });
+
+    // VERIFICAR CÓDIGO DE 6 DÍGITOS
+    document.getElementById("verificarForm").addEventListener("submit", async evento => {
+      evento.preventDefault();
+      const msgV = document.getElementById("mensajeVerificacion");
+      msgV.className = "mensaje";
+
+      const cod = document.getElementById("codigoVerificacion").value.replace(/\D/g, "");
+      if (cod.length !== 6) {
+        msgV.textContent = "Escribe los 6 números del código de verificación.";
+        msgV.className = "mensaje error";
+        document.getElementById("codigoVerificacion").focus();
+        return;
+      }
+
+      const btn = document.getElementById("btnConfirmarCodigo");
+      await conCargandoBoton(btn, "Verificando código...", async () => {
+        try {
+          const { ok, json } = await enviar("api/registro.php", {
+            accion: "verificar_codigo",
+            codigo: cod
+          });
+
+          if (!ok) {
+            msgV.textContent = json.error || "Código incorrecto. Intenta de nuevo.";
+            msgV.className = "mensaje error";
+            return;
+          }
+
+          const rolFinal = json.usuario?.rol || ultimoPayloadRegistro?.rol;
+          const nombreFinal = json.usuario?.nombre || ultimoPayloadRegistro?.nombre || "";
+          const destino = rutasRol[rolFinal] || "index.html";
+          const nombreRol = nombresRol[rolFinal] || "Usuario";
+
+          msgV.textContent = `✅ ¡Correo y teléfono verificados! Bienvenido(a), ${nombreFinal} (${nombreRol}). Entrando...`;
+          msgV.className = "mensaje success";
+          setTimeout(() => { window.location.href = destino; }, 1200);
+        } catch {
+          msgV.textContent = "No se pudo conectar con el servidor.";
+          msgV.className = "mensaje error";
+        }
+      });
+    });
+
+    document.getElementById("btnCorregirRegistro").addEventListener("click", () => irARegistro());
+
+    document.getElementById("btnReenviarCodigo").addEventListener("click", async () => {
+      if (!ultimoPayloadRegistro) return irARegistro();
+      const btn = document.getElementById("btnReenviarCodigo");
+      await conCargandoBoton(btn, "Reenviando...", async () => {
+        const { ok, json } = await enviar("api/registro.php", ultimoPayloadRegistro);
+        const msgV = document.getElementById("mensajeVerificacion");
+        if (ok) {
+          if (json.codigo_demo) document.getElementById("valorCodigoDemo").textContent = json.codigo_demo;
+          msgV.textContent = "🔄 Nuevo código de 6 dígitos generado y enviado.";
+          msgV.className = "mensaje info";
+        } else {
+          msgV.textContent = json.error || "No se pudo reenviar.";
+          msgV.className = "mensaje error";
         }
       });
     });
