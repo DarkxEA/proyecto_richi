@@ -4,6 +4,8 @@
 -- validaciones de reglas de negocio y manejo de excepciones (SIGNAL SQLSTATE).
 -- =====================================================================
 
+SET NAMES utf8mb4;
+
 USE Huerto360;
 
 DROP PROCEDURE IF EXISTS sp_guardar_parcela;
