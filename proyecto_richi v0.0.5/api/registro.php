@@ -67,11 +67,16 @@ $clave    = (string)($d['contrasena'] ?? '');
 
 if (
     mb_strlen($clave) < 8 ||
+    mb_strlen($clave) > 32 ||
     !preg_match('/[A-ZÁÉÍÓÚÑ]/u', $clave) ||
     !preg_match('/[a-záéíóúñ]/u', $clave) ||
     !preg_match('/[0-9]/', $clave)
 ) {
-    fallar('La contraseña debe tener al menos 8 caracteres, una mayúscula, una minúscula y un número.');
+    fallar('La contraseña debe tener entre 8 y 32 caracteres, una mayúscula, una minúscula y un número.');
+}
+
+if (preg_match('/[\'"`<>\\\\;]|--/', $clave) || preg_match('/[\'"`<>\\\\;]|--/', $correo)) {
+    fallar('Por seguridad, no se permiten comillas (\' "), punto y coma (;) ni símbolos < > en el correo o contraseña.');
 }
 
 $st = $conexion->prepare('SELECT 1 FROM usuarios WHERE correo = ?');

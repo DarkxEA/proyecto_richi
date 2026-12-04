@@ -13,6 +13,14 @@ if ($correo === '' || $clave === '') {
     fallar('Completa tu correo electrónico y contraseña para continuar.');
 }
 
+if (mb_strlen($clave) > 32 || mb_strlen($correo) > 150) {
+    fallar('El correo o la contraseña exceden el límite de caracteres permitido.');
+}
+
+if (preg_match('/[\'"`<>\\\\;]|--/', $correo) || preg_match('/[\'"`<>\\\\;]|--/', $clave)) {
+    fallar('Por seguridad, no se permiten comillas (\' "), punto y coma (;) ni símbolos < >.');
+}
+
 // Garantiza que el usuario admin exista y pueda entrar la primera vez
 if ($correo === 'admin@huerto360.com' && $clave === 'admin123') {
     $stAdmin = $conexion->prepare('SELECT id FROM usuarios WHERE correo = ?');

@@ -505,6 +505,7 @@
                 name="contrasena"
                 placeholder="Escribe tu contraseña"
                 autocomplete="current-password"
+                maxlength="32"
                 required
               >
               <button type="button" class="ver-password" id="verPassword">Ver</button>
@@ -623,18 +624,20 @@
                 type="password"
                 id="regContrasena"
                 name="regContrasena"
-                placeholder="Ejemplo: Huerto2026"
+                placeholder="8 a 32 caracteres (ej. Huerto2026)"
                 autocomplete="new-password"
+                maxlength="32"
                 required
               >
               <button type="button" class="ver-password" id="verPasswordReg">Ver</button>
             </div>
 
             <ul class="lista-requisitos" id="requisitosPass" aria-live="polite">
-              <li id="reqLargo" class="falta">✗ Mínimo 8 letras o números</li>
+              <li id="reqLargo" class="falta">✗ Entre 8 y 32 caracteres</li>
               <li id="reqMayus" class="falta">✗ Al menos una letra MAYÚSCULA (A-Z)</li>
               <li id="reqMinus" class="falta">✗ Al menos una letra minúscula (a-z)</li>
               <li id="reqNum" class="falta">✗ Al menos un número (0-9)</li>
+              <li id="reqSegura" class="cumple">✓ Sin comillas (' ") ni símbolos &lt; &gt; ;</li>
             </ul>
           </div>
 
@@ -648,6 +651,7 @@
                 name="regConfirmarContrasena"
                 placeholder="Vuelve a escribir tu contraseña"
                 autocomplete="new-password"
+                maxlength="32"
                 required
               >
               <button type="button" class="ver-password" id="verPasswordConfirm">Ver</button>
@@ -767,7 +771,10 @@
     const reqMayus = document.getElementById("reqMayus");
     const reqMinus = document.getElementById("reqMinus");
     const reqNum = document.getElementById("reqNum");
+    const reqSegura = document.getElementById("reqSegura");
     const estadoCoincide = document.getElementById("estadoCoincide");
+
+    const tieneCaracteresPeligrosos = valor => /['"`<>\\;]|--/.test(String(valor || ""));
 
     // Recordar correo si el usuario marcó la casilla antes
     const correoGuardado = localStorage.getItem("huerto360_correo_recordado");
@@ -777,22 +784,25 @@
     }
 
     function actualizarChecklistItem(elemento, cumple, texto) {
+      if (!elemento) return;
       elemento.className = cumple ? "cumple" : "falta";
       elemento.textContent = (cumple ? "✓ " : "✗ ") + texto;
     }
 
     function validarSeguridadPassword(valor) {
       const checks = {
-        largo: valor.length >= 8,
+        largo: valor.length >= 8 && valor.length <= 32,
         mayus: /[A-ZÁÉÍÓÚÑ]/.test(valor),
         minus: /[a-záéíóúñ]/.test(valor),
-        num: /[0-9]/.test(valor)
+        num: /[0-9]/.test(valor),
+        segura: !tieneCaracteresPeligrosos(valor)
       };
-      actualizarChecklistItem(reqLargo, checks.largo, "Mínimo 8 letras o números");
+      actualizarChecklistItem(reqLargo, checks.largo, "Entre 8 y 32 caracteres");
       actualizarChecklistItem(reqMayus, checks.mayus, "Al menos una letra MAYÚSCULA (A-Z)");
       actualizarChecklistItem(reqMinus, checks.minus, "Al menos una letra minúscula (a-z)");
       actualizarChecklistItem(reqNum, checks.num, "Al menos un número (0-9)");
-      return checks.largo && checks.mayus && checks.minus && checks.num;
+      actualizarChecklistItem(reqSegura, checks.segura, "Sin comillas (' \") ni símbolos < > ;");
+      return checks.largo && checks.mayus && checks.minus && checks.num && checks.segura;
     }
 
     function validarCoincidenciaPassword() {
@@ -1113,6 +1123,18 @@
       if (!correoVal || !passVal) {
         mostrarMensaje("Completa tu correo electrónico y contraseña para continuar.", "error");
         (!correoVal ? correo : contrasena).focus();
+        return;
+      }
+
+      if (passVal.length > 32) {
+        mostrarMensaje("La contraseña no puede tener más de 32 caracteres.", "error");
+        contrasena.focus();
+        return;
+      }
+
+      if (tieneCaracteresPeligrosos(correoVal) || tieneCaracteresPeligrosos(passVal)) {
+        mostrarMensaje("Por seguridad, no se permiten comillas (' \"), punto y coma (;) ni símbolos < >.", "error");
+        contrasena.focus();
         return;
       }
 
