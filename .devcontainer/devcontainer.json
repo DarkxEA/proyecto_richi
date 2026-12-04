@@ -2,7 +2,7 @@
   "name": "Huerto360 v0.0.5 (PHP + MariaDB en GitHub Codespaces)",
   "image": "mcr.microsoft.com/devcontainers/php:1-8.2-bookworm",
   "postCreateCommand": "bash .devcontainer/start.sh",
-  "postStartCommand": "sudo service mariadb start || true; pkill -f 'php -S 0.0.0.0:8080' || true; nohup php -S 0.0.0.0:8080 -t \"proyecto_richi v0.0.5\" > /tmp/huerto360.log 2>&1 &",
+  "postStartCommand": "bash .devcontainer/serve.sh",
   "forwardPorts": [8080],
   "portsAttributes": {
     "8080": {
