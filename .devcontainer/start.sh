@@ -7,7 +7,11 @@ sudo apt-get update
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y mariadb-server
 
 if ! php -m | grep -qi "pdo_mysql"; then
-  sudo docker-php-ext-install pdo pdo_mysql
+  sudo -E docker-php-ext-install pdo pdo_mysql || true
+  if ! php -m | grep -qi "pdo_mysql"; then
+    sudo mkdir -p /usr/local/etc/php/conf.d
+    echo "extension=pdo_mysql.so" | sudo tee /usr/local/etc/php/conf.d/docker-php-ext-pdo_mysql.ini >/dev/null
+  fi
 fi
 
 echo "=== [2/4] Iniciando servidor de base de datos MariaDB ==="
